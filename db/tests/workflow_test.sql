@@ -1,0 +1,36 @@
+begin;
+do $$
+declare a bigint; p bigint; f bigint; s bigint; flow int;
+begin
+ insert into users(username,display_name,password_hash) values ('__test','Test','disabled') returning id into a;
+ insert into user_roles select a,id from roles;
+ foreach flow in array array[1,2] loop
+ insert into projects(name,project_manager_id,customer_id,project_type_id,application_id,dosage,volume) values ('Trial',a,1,flow,1,1,1) returning id into p;
+ begin
+ update projects set status='Open' where id=p;
+ raise exception 'Unexpected open' using errcode='XX000';
+ exception when raise_exception then null; end;
+ insert into project_resources select p,a,name from roles where name in ('Evaluator','Shipper') or (name='Perfumer' and flow=2);
+ perform advance(p,a,'approve','{}');
+ update projects set status='Open' where id=p;
+ f:=1;
+ if flow=2 then
+ perform advance(p,a,'draft','{"name":"Trial","book":1,"items":[{"ingredient":1,"percent":100}]}');
+ select id into strict f from formulas where project_id=p;
+ perform advance(p,a,'finalize',jsonb_build_object('id',f,'code','T-01'));
+ perform advance(p,a,'send',jsonb_build_object('id',f));
+ perform advance(p,a,'accept',jsonb_build_object('id',f));
+ end if;
+ perform advance(p,a,'select',jsonb_build_object('id',f,'name','Example','pricing','Cost','quoteMarkup',10,'saleMarkup',20));
+ select id into strict s from submissions where project_id=p;
+ perform advance(p,a,'submit',jsonb_build_object('id',s));
+ perform advance(p,a,'release','{}');
+ perform advance(p,a,'request',jsonb_build_object('id',s,'quantity',3,'unit','g'));
+ perform advance(p,a,'make',jsonb_build_object('id',s,'made',3));
+ perform advance(p,a,'dispatch',jsonb_build_object('id',s,'docket','01','courier','Example','date',current_date));
+ perform advance(p,a,'result',jsonb_build_object('id',s,'result','Won'));
+ perform advance(p,a,'close','{"outcome":"Win"}');
+ if not exists(select from projects where id=p and status='Closed') then raise exception 'Closure failed'; end if;
+ end loop;
+end $$;
+rollback;

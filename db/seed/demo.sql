@@ -1,0 +1,11 @@
+begin;
+do $$ begin if current_database()<>'creative_dev' then raise exception 'Development only'; end if; end $$;
+insert into customers(name) values ('Example Studio');
+insert into applications(name) values ('Fine fragrance');
+insert into cost_books(name) values ('Demo');
+insert into ingredients(name) values ('Example A'),('Example B');
+insert into ingredient_costs values (1,1,100),(2,1,200);
+insert into formulas(name,cost_book_id,final_code) values ('Demo Collection',1,'DEMO01');
+insert into formula_items values (1,1,50),(1,2,50);
+update formulas set status='Finalized' where id=1;
+commit;

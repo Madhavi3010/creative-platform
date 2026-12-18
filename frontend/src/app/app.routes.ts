@@ -1,0 +1,35 @@
+import { Routes } from '@angular/router';
+import { authenticated, roleGuard } from './core/auth.guard';
+import { LoginComponent } from './features/login/login.component';
+import { ShellComponent } from './layout/shell.component';
+import { HomeComponent } from './features/home/home.component';
+import { QueueComponent } from './features/my-queue/queue.component';
+import { ProjectsComponent } from './features/projects/projects.component';
+import { NewProjectComponent } from './features/projects/new-project.component';
+import { ProjectDetailComponent } from './features/projects/project-detail.component';
+import { AllocationComponent } from './features/projects/allocation.component';
+import { MessagesComponent } from './features/messages/messages.component';
+import { PlaceholderComponent } from './features/placeholder/placeholder.component';
+export const routes: Routes = [
+ {path:'login',component:LoginComponent},
+ {path:'',component:ShellComponent,canActivate:[authenticated],children:[
+  {path:'',component:HomeComponent},
+  {path:'queue',component:QueueComponent},
+  {path:'projects',component:ProjectsComponent},
+  {path:'projects/new',component:NewProjectComponent,canActivate:[roleGuard(['Sales'])]},
+  {path:'projects/:id',component:ProjectDetailComponent},
+  {path:'projects/:id/allocation',component:AllocationComponent,canActivate:[roleGuard(['Admin'])]},
+  {path:'projects/:id/evaluation',component:ProjectDetailComponent,canActivate:[roleGuard(['Evaluator'])]},
+  {path:'projects/:id/formula',component:ProjectDetailComponent,canActivate:[roleGuard(['Perfumer'])]},
+  {path:'samples',component:QueueComponent,canActivate:[roleGuard(['Shipper','Sampler'])]},
+  {path:'messages',component:MessagesComponent},
+  {path:'collection',component:PlaceholderComponent,data:{title:'Collection'}},
+  {path:'customer-service',component:ProjectsComponent,data:{title:'Customer Service'}},
+  {path:'shipping',component:ProjectsComponent,data:{title:'Shipping Manager'}},
+  {path:'dashboard',component:HomeComponent,data:{title:'Dashboard'}},
+  {path:'reports',component:PlaceholderComponent,data:{title:'Reports'}},
+  {path:'application-manager',component:PlaceholderComponent,data:{title:'Application Manager'}},
+  {path:'inventory',component:PlaceholderComponent,data:{title:'Inventory Manager'}},
+  {path:'maintenance',component:PlaceholderComponent,data:{title:'Maintenance'}},
+ ]}, {path:'**',redirectTo:''}
+];

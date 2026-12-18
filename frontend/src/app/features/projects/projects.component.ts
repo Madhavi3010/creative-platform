@@ -1,0 +1,9 @@
+import { Component,inject,signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { NgFor, NgIf } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { Project } from '../../core/models';
+@Component({standalone:true,imports:[RouterLink,NgFor,NgIf,FormsModule],template:`<div class="title-card"><div><div class="eyebrow">WORKFLOW / PROJECTS</div><h1>Project Manager</h1><p>Track creative projects from request to client result.</p></div><a *ngIf="auth.hasRole('Sales')" routerLink="/projects/new" class="btn primary">+ New project</a></div><section class="panel"><div class="panel-head"><h2>All projects</h2><input class="filter" type="search" placeholder="Filter by name or customer" [(ngModel)]="filter" aria-label="Filter projects" /></div><div class="alert" *ngIf="error()">{{error()}}</div><div class="table-wrap"><table><thead><tr><th>Project</th><th>Customer</th><th>Type</th><th>Status</th><th>Action</th></tr></thead><tbody><tr *ngFor="let p of filtered()"><td><b>{{p.name}}</b></td><td>{{p.customerName}}</td><td>{{p.projectType}}</td><td><span class="status" [class.open]="p.status==='Open'">{{p.status}}</span></td><td><a [routerLink]="['/projects',p.id]" class="btn outline small">View</a></td></tr><tr *ngIf="!filtered().length"><td colspan="5" class="empty">No matching projects.</td></tr></tbody></table></div></section>`})
+export class ProjectsComponent{private api=inject(ApiService);auth=inject(AuthService);projects=signal<Project[]>([]);error=signal('');filter='';filtered(){return this.projects().filter(p=>(p.name+' '+p.customerName).toLowerCase().includes(this.filter.toLowerCase()));}constructor(){this.api.projects().subscribe({next:x=>this.projects.set(x),error:()=>this.error.set('Projects could not be loaded.')});}}

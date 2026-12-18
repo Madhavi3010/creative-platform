@@ -1,0 +1,152 @@
+using System.Security.Claims;
+using System.Text;
+using Creative.Api;
+using Creative.Api.Infrastructure;
+using Dapper;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.IdentityModel.Tokens;
+
+if(args.Length==1 && args[0]=="hash"){
+ var password=Console.ReadLine();
+ if(string.IsNullOrWhiteSpace(password)||password.Length<12) throw new ArgumentException("Use at least 12 characters");
+ Console.WriteLine(new PasswordHasher<string>().HashPassword("",password));return;
+}
+var builder=WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton<Db>();
+builder.Services.AddSingleton<TokenService>();
+builder.Services.AddSingleton<PasswordHasher<string>>();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+builder.Services.AddProblemDetails();
+var signingKey=builder.Configuration["Jwt:Key"];
+if(string.IsNullOrWhiteSpace(signingKey) || Encoding.UTF8.GetByteCount(signingKey)<32)
+    throw new InvalidOperationException("Configure Jwt__Key as a secure 32+ byte secret before starting the API.");
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o => {
+    o.TokenValidationParameters=new TokenValidationParameters {
+        ValidateIssuer=true,ValidIssuer=builder.Configuration["Jwt:Issuer"],
+        ValidateAudience=true,ValidAudience=builder.Configuration["Jwt:Audience"],
+        ValidateLifetime=true,ValidateIssuerSigningKey=true,
+        IssuerSigningKey=new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+        ClockSkew=TimeSpan.FromSeconds(30)
+    };
+});
+builder.Services.AddAuthorization();
+var origins=builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+builder.Services.AddCors(o=>o.AddPolicy("angular",p=>p.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod()));
+var app=builder.Build();
+if(app.Environment.IsDevelopment()){app.UseSwagger();app.UseSwaggerUI();}
+app.UseExceptionHandler();
+app.Use(async (ctx,next)=>{
+ try{await next();}
+ catch(Npgsql.PostgresException ex) when(ex.SqlState.StartsWith("23")||ex.SqlState.StartsWith("22")||ex.SqlState.StartsWith("P0")){
+ ctx.Response.StatusCode=400;
+ await ctx.Response.WriteAsJsonAsync(new {error=ex.SqlState=="P0001"?ex.MessageText:"Check required values, record IDs and current status."});
+ }
+});
+app.UseCors("angular");app.UseAuthentication();app.UseAuthorization();
+app.MapGet("/health",()=>Results.Ok(new {status="ok"}));
+
+
+app.MapPost("/api/auth/login",async (LoginRequest request,Db source,TokenService tokens,PasswordHasher<string> hasher)=>{
+    if(string.IsNullOrWhiteSpace(request.Username)||string.IsNullOrWhiteSpace(request.Password))return Results.BadRequest(new {error="Username and password are required."});
+    await using var db=await source.Open();
+    var row=await db.QuerySingleOrDefaultAsync<AuthRow>("SELECT id, username, display_name AS DisplayName, password_hash AS PasswordHash FROM users WHERE lower(username)=lower(@Username) AND is_active = true",new {request.Username});
+    if(row==null || string.IsNullOrWhiteSpace(row.PasswordHash) || hasher.VerifyHashedPassword(row.Username,row.PasswordHash,request.Password)==PasswordVerificationResult.Failed) return Results.Unauthorized();
+    var roles=(await db.QueryAsync<string>("SELECT r.name FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=@Id",new{row.Id})).ToArray();
+    var user=new UserView(row.Id.ToString(),row.Username,row.DisplayName,roles);
+    return Results.Ok(new LoginResponse(tokens.Generate(user),user));
+}).AllowAnonymous();
+app.MapGet("/api/auth/me",(ClaimsPrincipal user)=>Results.Ok(new UserView(user.FindFirstValue(ClaimTypes.NameIdentifier)??"",user.Identity?.Name??"",user.Identity?.Name??"",user.FindAll(ClaimTypes.Role).Select(x=>x.Value).ToArray()))).RequireAuthorization();
+
+var projects=app.MapGroup("/api/projects").RequireAuthorization();
+projects.MapGet("",async (Db source)=>{
+    await using var db=await source.Open();
+    return Results.Ok(await db.QueryAsync<ProjectView>(ProjectSql.Value));
+}).RequireAuthorization(p=>p.RequireRole("Sales","Admin","Evaluator","Perfumer","Shipper","Sampler"));
+projects.MapGet("/{id:long}",async (long id,Db source)=>{
+    await using var db=await source.Open();
+    var project=await db.QuerySingleOrDefaultAsync<ProjectView>(ProjectSql.Value+" WHERE p.id=@id",new{id});
+    return project==null?Results.NotFound():Results.Ok(project);
+});
+projects.MapPost("",async (NewProjectRequest payload,Db source,ClaimsPrincipal caller)=>{
+    if(string.IsNullOrWhiteSpace(payload.Name) || payload.CustomerId<=0 || payload.ProjectTypeId<=0 || payload.ApplicationId<=0 || payload.Dosage<0 || payload.Dosage>100 || payload.Volume<=0)
+        return Results.BadRequest(new{error="Invalid project name, customer, type, application, dosage or volume."});
+    await using var db=await source.Open();await using var tx=await db.BeginTransactionAsync();
+
+    var id=await db.ExecuteScalarAsync<long>("INSERT INTO projects (name,customer_id,project_type_id,application_id,dosage,volume,project_manager_id,description,status) VALUES (@Name,@CustomerId,@ProjectTypeId,@ApplicationId,@Dosage,@Volume,@ProjectManagerId,@Description,'New') RETURNING id",payload,tx);
+    await db.ExecuteAsync("INSERT INTO project_events (project_id, event_type, actor_user_id, details) VALUES (@id,'ProjectCreated',@actor,'Created')",new{id,actor=long.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!)},tx);
+    await tx.CommitAsync();return Results.Created($"/api/projects/{id}",new{id});
+}).RequireAuthorization(p=>p.RequireRole("Sales"));
+projects.MapPut("/{id:long}/allocation",async (long id,AllocationRequest payload,Db source,ClaimsPrincipal caller)=>{
+    if(payload.EvaluatorId is null)return Results.BadRequest(new{error="Evaluator is required."});
+    await using var db=await source.Open();await using var tx=await db.BeginTransactionAsync();
+
+    if(await db.ExecuteAsync("UPDATE projects SET approved=false,deadline=cast(@deadline as date),project_manager_id=@ProjectManagerId WHERE id=@id AND status='New'",new{id,payload.ProjectManagerId,deadline=payload.InternalDeadline?.ToString("yyyy-MM-dd")},tx)==0) return Results.BadRequest(new{error="New projects only"});
+    await db.ExecuteAsync("DELETE FROM project_resources WHERE project_id=@id",new{id},tx);
+    foreach(var (role,userId) in new[]{("Evaluator",payload.EvaluatorId),("Perfumer",payload.PerfumerId),("Shipper",payload.ShipperId)}) {
+       if(userId is null)continue;
+       var eligible=await db.ExecuteScalarAsync<int>("SELECT count(*) FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=@userId AND r.name=@role",new{userId,role},tx);
+       if(eligible==0)return Results.BadRequest(new{error=$"The selected user does not hold the {role} role."});
+       await db.ExecuteAsync("INSERT INTO project_resources (project_id,user_id,role) VALUES (@id,@userId,@role) ON CONFLICT (project_id,role) DO UPDATE SET user_id=EXCLUDED.user_id",new{id,userId,role},tx);
+    }
+    await db.ExecuteAsync("INSERT INTO project_events (project_id,event_type,actor_user_id,details) VALUES (@id,'ResourcesAllocated',@actor,'Allocation updated')",new{id,actor=long.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!)},tx);
+    await tx.CommitAsync();return Results.NoContent();
+}).RequireAuthorization(p=>p.RequireRole("Admin"));
+projects.MapPost("/{id:long}/start",async (long id,Db source,ClaimsPrincipal caller)=>{
+    await using var db=await source.Open();await using var tx=await db.BeginTransactionAsync();
+    var updated=await db.ExecuteAsync("UPDATE projects SET status='Open' WHERE id=@id AND approved AND status='New' AND EXISTS (SELECT 1 FROM project_resources pr WHERE pr.project_id=@id AND pr.role='Evaluator' AND pr.user_id=@actor) AND (NOT EXISTS (SELECT 1 FROM project_types pt WHERE pt.id=projects.project_type_id AND pt.requires_perfumer) OR EXISTS (SELECT 1 FROM project_resources pr WHERE pr.project_id=@id AND pr.role='Perfumer'))",new{id,actor=Actor(caller)},tx);
+    if(updated==0)return Results.BadRequest(new{error="Project must be New and have the required evaluator/perfumer allocation."});
+    await db.ExecuteAsync("INSERT INTO project_events (project_id,event_type,actor_user_id,details) VALUES (@id,'ProjectStarted',@actor,'Project opened')",new{id,actor=long.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!)},tx);
+    await tx.CommitAsync();return Results.NoContent();
+}).RequireAuthorization(p=>p.RequireRole("Evaluator"));
+app.MapGet("/api/queue",async (Db source,ClaimsPrincipal caller)=>{
+    await using var db=await source.Open();
+    var id=long.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    var roles=caller.FindAll(ClaimTypes.Role).Select(x=>x.Value).ToArray();
+    if(roles.Contains("Sales") || roles.Contains("Admin") || roles.Contains("Sampler"))return Results.Ok(await db.QueryAsync<ProjectView>(ProjectSql.Value+" WHERE p.status<>'Closed'"));
+    var records=await db.QueryAsync<ProjectView>(ProjectSql.Value+" WHERE p.status<>'Closed' AND EXISTS (SELECT 1 FROM project_resources pr WHERE pr.project_id=p.id AND pr.user_id=@id)",new{id});
+    return Results.Ok(records);
+}).RequireAuthorization();
+
+static long Actor(ClaimsPrincipal u)=>long.Parse(u.FindFirstValue(ClaimTypes.NameIdentifier)!);
+app.MapGet("/api/messages",async(Db source,ClaimsPrincipal u)=>{
+ await using var db=await source.Open();
+ return Results.Ok(await db.QueryAsync("select subject,body from messages where user_id=@actor order by id desc limit 100",new{actor=Actor(u)}));
+}).RequireAuthorization();
+app.MapGet("/api/lookups",async(Db source)=>{
+ await using var db=await source.Open();
+ return Results.Content(await db.ExecuteScalarAsync<string>("""
+ select json_build_object('customers',(select json_agg(c) from customers c),
+ 'types',(select json_agg(t) from project_types t),'applications',(select json_agg(a) from applications a),
+ 'people',(select json_agg(x) from (select u.id,u.display_name as name,r.name as role from users u join user_roles ur on ur.user_id=u.id join roles r on r.id=ur.role_id where is_active) x),
+ 'books',(select json_agg(b) from cost_books b),'ingredients',(select json_agg(i) from ingredients i))::text
+ """),"application/json");
+}).RequireAuthorization();
+app.MapGet("/api/collection",async(Db source,string? query)=>{
+ await using var db=await source.Open();
+ return Results.Ok(await db.QueryAsync("select id,name,final_code as \"finalCode\",status from formulas where project_id is null and status='Finalized' and (name||' '||final_code) ilike @term",new{term="%"+query+"%"}));
+}).RequireAuthorization(p=>p.RequireRole("Evaluator","Admin","Perfumer"));
+projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
+ await using var db=await source.Open();
+ var json=await db.ExecuteScalarAsync<string>("""
+ select json_build_object('approved',p.approved,'matching',t.requires_perfumer,'status',p.status,'outcome',p.outcome,
+ 'team',(select json_agg(r) from project_resources r where project_id=p.id),
+ 'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,
+ case when @technical then (select json_agg(i) from formula_items i where i.formula_id=h.id) end as items
+ from formulas h where project_id=p.id or (not t.requires_perfumer and project_id is null and status='Finalized')) f),
+ 'items',(select json_agg(json_build_object('item',s,'sample',a,'shipment',b)) from submissions s left join sample_requests a on a.submission_id=s.id left join shipments b on b.submission_id=s.id where s.project_id=p.id),
+ 'events',(select json_agg(e order by e.id desc) from project_events e where project_id=p.id))::text
+ from projects p join project_types t on t.id=p.project_type_id where p.id=@id and (@wide or exists(select from project_resources where project_id=p.id and user_id=@actor))
+ """,new{id,actor=Actor(u),wide=u.IsInRole("Admin")||u.IsInRole("Sales")||u.IsInRole("Sampler"),technical=u.IsInRole("Perfumer")||u.IsInRole("Evaluator")});
+ return json==null?Results.Forbid():Results.Content(json,"application/json");
+});
+projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json.JsonElement data,Db source,ClaimsPrincipal u)=>{
+ await using var db=await source.Open();
+ await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",new{id,actor=Actor(u),op,payload=data.GetRawText()});
+ return Results.NoContent();
+});
+app.Run();
+internal static class ProjectSql { public const string Value="SELECT p.id AS Id,p.name AS Name,c.name AS CustomerName,pt.name AS ProjectType,p.status AS Status,a.name AS Application,p.deadline::text AS Deadline,p.description AS Description FROM projects p LEFT JOIN customers c ON c.id=p.customer_id LEFT JOIN project_types pt ON pt.id=p.project_type_id LEFT JOIN applications a ON a.id=p.application_id"; }
+public partial class Program {}
+internal sealed class AuthRow {public long Id {get;set;} public string Username {get;set;}="";public string DisplayName {get;set;}="";public string PasswordHash {get;set;}="";}
