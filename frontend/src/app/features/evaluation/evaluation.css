@@ -1,0 +1,15 @@
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:16px}
+.tiles a{display:block;padding:24px}
+.tiles .active{background:linear-gradient(110deg,#5143bc,#7260df);color:white}
+.tiles h2{color:inherit;margin:16px 0 0}
+.fields b{display:block;margin-top:7px}
+.panel{padding:20px}
+.panel-head{padding:0 0 16px;flex-wrap:wrap}
+td,th{white-space:nowrap;padding:12px}
+td input,td select{min-width:145px}
+td input[type=number]{min-width:85px;width:95px}
+td input[type=checkbox]{min-width:18px;width:18px;height:18px;accent-color:#6352da}
+.pick{background:#7864ee18}
+.tabs{justify-content:flex-start}
+button:disabled{opacity:.55;cursor:not-allowed}
+.table-wrap{max-width:100%;overflow:auto}

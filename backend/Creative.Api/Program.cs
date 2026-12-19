@@ -159,7 +159,7 @@ app.MapPost("/api/messages/batch",async(long[] ids,bool archive,Db source,Claims
  "update messages set read_at=coalesce(read_at,now()) where user_id=@actor and id=any(@ids)",new{ids,actor=Actor(u)});
  return Results.NoContent();
 }).RequireAuthorization();
-app.MapGet("/api/service-projects",async(Db source)=>{
+app.MapGet("/api/service-projects",async(Db source,ClaimsPrincipal u,bool? assigned)=>{
  await using var db=await source.Open();
  return Results.Ok(await db.QueryAsync("""
  select p.id,p.name,p.status,p.approved,p.outcome,p.dosage,p.volume,p.customer_id,p.application_id,p.project_type_id,p.description,c.code as customer_code,
@@ -172,9 +172,11 @@ app.MapGet("/api/service-projects",async(Db source)=>{
  c.name as customer,c.profile->>'short' as short_name,a.name as application,
  (select string_agg(u.display_name,', ') from project_resources r join users u on u.id=r.user_id where r.project_id=p.id and r.role='Perfumer') as creators,
  exists(select from submissions where project_id=p.id and status='Submitted') as submitted
- from projects p join customers c on c.id=p.customer_id join applications a on a.id=p.application_id order by p.id desc
- """));
-}).RequireAuthorization(p=>p.RequireRole("Sales","Admin"));
+ from projects p join customers c on c.id=p.customer_id join applications a on a.id=p.application_id
+ where @wide or exists(select from project_resources pr where pr.project_id=p.id and pr.user_id=@actor and pr.role='Evaluator')
+ order by p.id desc
+ """,new{wide=assigned!=true&&(u.IsInRole("Sales")||u.IsInRole("Admin")),actor=Actor(u)}));
+}).RequireAuthorization(p=>p.RequireRole("Sales","Admin","Evaluator"));
 app.MapGet("/api/lookups",async(Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
  return Results.Content(await db.ExecuteScalarAsync<string>("""
@@ -193,7 +195,9 @@ projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
  var json=await db.ExecuteScalarAsync<string>("""
  select json_build_object('allocationCost',p.allocation_cost,'internalDeadline',p.deadline,'manager',p.project_manager_id,'details',p.request_data,'approved',p.approved,'matching',t.requires_perfumer,'status',p.status,'outcome',p.outcome,
  'team',(select json_agg(r) from project_resources r where project_id=p.id),
- 'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,
+ 'evaluations',(select json_agg(to_jsonb(e)||jsonb_build_object('by',u.display_name) order by e.id) from evaluations e join users u on u.id=e.evaluator where e.project_id=p.id),
+ 'dosage',p.dosage,'application',(select name from applications where id=p.application_id),
+ 'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,catalogue,(select name from cost_books where id=h.cost_book_id) as book,
  case when @technical then (select json_agg(i) from formula_items i where i.formula_id=h.id) end as items
  from formulas h where project_id=p.id or (not t.requires_perfumer and project_id is null and status='Finalized')) f),
  'items',(select json_agg(json_build_object('item',to_jsonb(s)||jsonb_build_object('shipping',case when s.shipping='None' then 'Pending' else s.shipping end),
@@ -210,7 +214,11 @@ projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json
  await using var db=await source.Open();
  await using var tx=await db.BeginTransactionAsync();
  var workArgs=new{id,actor=Actor(u),op,payload=data.GetRawText()};
- if(op is "sales-sample" or "service-details" or "acknowledge")
+ if(op is "evaluate" or "submit-item" or "submit-project")
+   await db.ExecuteAsync("select evaluation_action(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
+ else if(op is "select" or "submit" or "release" && await db.ExecuteScalarAsync<bool>("select exists(select from projects p join project_types t on t.id=p.project_type_id where p.id=@id and not t.requires_perfumer and (@op='select' or exists(select from evaluations where project_id=@id)))",new{id,op},tx))
+   return Results.BadRequest(new{error="Use the Evaluation workspace."});
+ else if(op is "sales-sample" or "service-details" or "acknowledge")
    await db.ExecuteAsync("select service_action(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
  else
    await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);

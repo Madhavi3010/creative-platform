@@ -9,7 +9,7 @@ export class Workspace {
  modules=[
   ['Messages','/messages'],['Project Manager','/projects'],['New Project','/projects/new','Sales','Admin'],
   ['Customer Service','/customer-service','Sales','Admin'],['Reports','/reports'],
-  ['Collection','/collection','Evaluator','Admin','Perfumer'],['Evaluation','/queue','Evaluator'],
+  ['Collection','/collection','Evaluator','Admin','Perfumer'],['Evaluation','/evaluation','Evaluator'],
   ['Formula Manager','/queue','Perfumer'],['Sample Manager','/samples','Shipper','Sampler'],
   ['Shipping Manager','/shipping','Shipper'],['Maintenance','/maintenance'],['Notes','/notes']
  ];

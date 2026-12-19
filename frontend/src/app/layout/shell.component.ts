@@ -48,6 +48,7 @@ export class ShellComponent {
  groups:any[]=[
  {label:'Workspace',links:[
  {title:'Overview',url:'/',icon:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'},
+ {title:'Evaluation',roles:['Evaluator'],url:'/evaluation',icon:'M4 3h16v18H4zM8 12l3 3 6-7'},
  {title:'My queue',roles:['Admin','Evaluator','Perfumer','Shipper','Sampler'],url:'/queue',icon:'M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9'},
  {title:'Projects',url:'/projects',icon:'M2 6h8l2 3h10v11H2zM2 9h11'},
  {title:'Messages',url:'/messages',icon:'M3 4h18v14H9l-6 4zM8 9h8M8 13h5'}]},

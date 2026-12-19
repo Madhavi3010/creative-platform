@@ -1,4 +1,5 @@
 <div class="title-card"><div><div class="eyebrow">PRJ-{{id | number:"3.0-0"}} · {{p.customerName}} / {{p.projectType}} · #{{id}}</div><h1>{{p.name}}</h1>{{p.description}}</div><span class="status">{{w.status}} {{w.outcome}}</span></div>
+<a class="btn primary" *ngIf="auth.hasRole('Evaluator') && !w.matching" [routerLink]="['/projects',id,'evaluation']">Open evaluation</a>
 <details class="panel" *ngIf="w.details"><summary>Request details</summary><div class="fields"><div *ngFor="let x of w.details|keyvalue"><small>{{x.key}}</small><p>{{x.value}}</p></div></div></details>
 <div class="alert" *ngIf="error" role="alert">{{error}}</div>
 <section class="panel" *ngIf="w.status==='New'">
@@ -33,7 +34,7 @@
 <div *ngIf="f.status==='Finalized'"><input placeholder="Comment" [(ngModel)]="d.comment"><button (click)="run('send',f.id)">Send to evaluator</button></div></ng-container>
 <div *ngIf="auth.hasRole('Evaluator') && f.status==='Sent' && f.review==='Pending'">
 <input placeholder="Feedback for perfumer" [(ngModel)]="d.feedback"><button (click)="run('accept',f.id)">Approve</button><button (click)="run('correct',f.id)">Request correction</button></div>
-<button *ngIf="auth.hasRole('Evaluator') && (!w.matching || f.review==='Approved')" (click)="d.selected=f.id">Select #{{f.id}}</button>
+<button *ngIf="auth.hasRole('Evaluator') && w.matching && f.review==='Approved'" (click)="d.selected=f.id">Select #{{f.id}}</button>
 </article>
 <div *ngIf="d.selected" class="form-grid">
 <label>Client name for formula #{{d.selected}}<input [(ngModel)]="d.name"></label>
@@ -41,7 +42,7 @@
 <ng-container *ngIf="d.pricing==='Manual'"><label>Quote<input type="number" [(ngModel)]="d.quote"></label></ng-container>
 <ng-container *ngIf="d.pricing==='Cost'"><label>Quote markup %<input type="number" [(ngModel)]="d.quoteMarkup"></label></ng-container>
 <button (click)="run('select',d.selected)">Create submission</button></div>
-<button *ngIf="auth.hasRole('Evaluator') && w.items" (click)="run('release')">Submit project for shipping</button>
+<button *ngIf="auth.hasRole('Evaluator') && w.matching && w.items" (click)="run('release')">Submit project for shipping</button>
 </section></ng-container>
 <section class="panel" *ngFor="let r of w.items">
 <h2>{{r.item.name}} · {{r.item.status}} · {{r.item.shipping}} · {{r.item.result}}</h2>
@@ -53,7 +54,7 @@
 <button *ngIf="!req.received_at&&w.status==='Open'" (click)="d.requestId=req.id;d.quantity=req.quantity;d.unit=req.unit;d.notes=req.notes;d.printCode=req.print_code;d.printName=req.print_name;run('acknowledge',r.item.id)">Acknowledge and fill sample details</button>
 </section></div>
 <ng-container *ngIf="w.status==='Open'">
-<button *ngIf="auth.hasRole('Evaluator') && r.item.status==='Draft'" (click)="run('submit',r.item.id)">Submit item</button>
+<button *ngIf="auth.hasRole('Evaluator') && w.matching && r.item.status==='Draft'" (click)="run('submit',r.item.id)">Submit item</button>
 <div class="form-grid" *ngIf="auth.hasRole('Shipper') && r.item.shipping==='Requested' && !r.sample">
 <label>Quantity<input type="number" [(ngModel)]="d.quantity"></label><label>Unit<input [(ngModel)]="d.unit"></label><label>Instructions<textarea [(ngModel)]="d.notes"></textarea></label>
 <label><input type="checkbox" [(ngModel)]="d.printCode">Print code <input type="checkbox" [(ngModel)]="d.printName">Print name</label>

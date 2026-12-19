@@ -1,3 +1,4 @@
+import {EvaluationComponent} from './features/evaluation/evaluation.component';
 import {AdminComponent} from './features/admin/admin.component';
 import {inject} from '@angular/core';
 import {AuthService} from './core/auth.service';
@@ -26,13 +27,15 @@ export const routes: Routes = [
   {path:'admin/formulas',component:AdminComponent,canActivate:[roleGuard(['Admin'])],data:{purpose:'Formula Manager'}},
   {path:'admin/samples',component:AdminComponent,canActivate:[roleGuard(['Admin'])],data:{purpose:'Sample Manager'}},
   {path:'',pathMatch:'full',component:SalesComponent,canMatch:[()=>inject(AuthService).user()?.roles.join() === 'Sales']},
+  {path:'',pathMatch:'full',component:EvaluationComponent,canMatch:[()=>inject(AuthService).hasRole('Evaluator')],data:{home:true}},
+  {path:'evaluation',component:EvaluationComponent,canActivate:[roleGuard(['Evaluator'])]},
   {path:'',pathMatch:'full',component:HomeComponent},
   {path:'queue',canActivate:[roleGuard(['Admin','Evaluator','Perfumer','Shipper','Sampler'])],component:QueueComponent},
   {path:'projects',component:HomeComponent,data:{title:'Projects'}},
   {path:'projects/new',component:NewProjectComponent,canActivate:[roleGuard(['Sales','Admin'])]},
   {path:'projects/:id',component:ProjectDetailComponent},
   {path:'projects/:id/allocation',component:AllocationComponent,canActivate:[roleGuard(['Admin'])]},
-  {path:'projects/:id/evaluation',component:ProjectDetailComponent,canActivate:[roleGuard(['Evaluator'])]},
+  {path:'projects/:id/evaluation',component:EvaluationComponent,canActivate:[roleGuard(['Evaluator'])]},
   {path:'projects/:id/formula',component:ProjectDetailComponent,canActivate:[roleGuard(['Perfumer'])]},
   {path:'samples',component:QueueComponent,canActivate:[roleGuard(['Shipper','Sampler'])]},
   {path:'customers',component:CustomersComponent},

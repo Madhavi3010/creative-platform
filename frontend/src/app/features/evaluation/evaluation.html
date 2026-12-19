@@ -1,0 +1,63 @@
+<div class="lead"><div><div class="eyebrow">EVALUATOR · {{ws.auth.user()?.displayName}}</div><h1>{{home?'My workspace':p?.name||'Evaluation'}}</h1></div>
+<div class="actions" *ngIf="id && w"><a class="btn outline" routerLink="/evaluation">Project lookup</a>
+<button class="btn outline" (click)="history=!history">History</button>
+<button class="btn primary" *ngIf="w.status==='New'" [disabled]="!w.approved||busy" (click)="post('start',{},w.matching?'Project':'Evaluation')">Start Project</button></div></div>
+<p class="alert" role="alert" *ngIf="error">{{error}}</p><p class="success" role="status" *ngIf="message">{{message}}</p>
+<div class="tiles" *ngIf="home">
+<a class="panel" routerLink="/messages"><small>Inbox · {{ws.unread}} unread</small><h2>Messages →</h2></a>
+<a class="panel active" routerLink="/evaluation"><small>{{queue.length}} assigned</small><h2>Evaluation →</h2></a>
+<a class="panel" routerLink="/collection"><small>Formula library</small><h2>Collection →</h2></a></div>
+<section class="panel" *ngIf="!id">
+<div class="panel-head"><h2>{{home?'My projects':'Project lookup'}}</h2><button class="btn outline" (click)="exportData()">Export Excel</button></div>
+<div class="fields"><label>Filter by<select [(ngModel)]="field"><option value="name">Name</option><option value="customerName">Customer</option><option value="id">Project code</option></select></label>
+<label>Search<input type="search" placeholder="Type to filter" [(ngModel)]="query"></label>
+<label>Status<select [(ngModel)]="status"><option value="">All</option><option>New</option><option>Open</option><option>Submitted</option><option>Closed</option></select></label><label>Division<select [(ngModel)]="division"><option value="">All</option><option *ngFor="let d of divisions">{{d}}</option></select></label></div>
+<div class="table-wrap"><table><thead><tr><th>Project</th><th>Name</th><th>Customer</th><th>Type</th><th>Target date</th><th>Status</th><th>Division</th><th>Project date</th><th>Customer short name</th><th>Creators</th></tr></thead>
+<tbody><tr *ngFor="let x of projects"><td>{{x.id|number:'6.0-0'}}</td><td><a [routerLink]="['/projects',x.id,'evaluation']">{{x.name}}</a></td><td>{{x.customerName}}</td><td>{{x.projectType}}</td><td>{{x.deadline||'—'}}</td><td>{{x.status}}</td><td>{{x.division}}</td><td>{{(x.created|date:'dd/MM/yyyy')||x.brief_date}}</td><td>{{x.short_name||'—'}}</td><td>{{x.creators||'—'}}</td></tr></tbody></table></div>
+<p *ngIf="!projects.length">No matching projects. Try All.</p></section>
+<ng-container *ngIf="w && p">
+<section class="panel" *ngIf="history"><h2>Project history</h2><p *ngFor="let e of w.events">{{e.created_at|date:'medium'}} · {{e.event_type}} · #{{e.actor_user_id}}</p></section>
+<section class="panel">
+<div class="fields"><div><small>{{p.customerName}}</small><b>{{w.status}} {{w.approved?'':' · Awaiting approval'}}</b></div>
+<div><small>Application</small><b>{{w.application||p.application||'—'}}</b></div><div><small>Dosage</small><b>{{w.dosage??'—'}} %</b></div>
+<div><small>Dosage range / ratio</small><b>{{w.details['Dosage Range / Ratio']||'—'}}</b></div>
+<div><small>Target price</small><b>{{w.details.min??'—'}} – {{w.details.max??'—'}} {{w.details.Currency}}</b></div>
+<div><small>Target date</small><b>{{w.internalDeadline||p.deadline||'—'}}</b></div>
+<div *ngFor="let r of w.team"><small>{{r.role==='Perfumer'?'Creator':r.role}}</small><b>{{r.user_id==ws.auth.user()?.id?ws.auth.user()?.displayName:'#'+r.user_id}}</b></div></div></section>
+<a *ngIf="w.matching" class="btn primary" [routerLink]="['/projects',id]">Open perfumer review →</a>
+<nav class="actions tabs"><button *ngFor="let t of tabs" class="btn" [ngClass]="tab===t?'primary':'outline'" [disabled]="t!=='Project'&&(w.matching||w.status!=='Open'||(dirty&&t!=='Evaluation'))" (click)="tab=t;lookup=false">{{t}}</button></nav>
+<section class="panel" *ngIf="tab==='Project'">
+<div class="actions tabs"><button class="btn" *ngFor="let t of ['Details','Attachments','Submissions','Notes']" [ngClass]="sub===t?'primary':'outline'" (click)="sub=t">{{t}}</button></div>
+<ng-container *ngIf="sub==='Details'"><h2>Project Information Sheet</h2><p>{{p.projectType}} · {{p.description}}</p><div class="fields"><div *ngFor="let x of w.details|keyvalue"><small>{{x.key}}</small><b>{{x.value||'—'}}</b></div></div></ng-container>
+<p *ngIf="sub==='Attachments'">{{w.details.files?.join(', ')||'No attachments recorded'}}</p>
+<div *ngIf="sub==='Notes'"><p *ngFor="let k of ['Sample Notes','Client Sample Notes','Stability Notes']">{{k}} · {{w.details[k]||'—'}}</p></div>
+<div *ngIf="sub==='Submissions'"><p *ngFor="let r of w.items">{{r.item.name}} · {{r.item.status}}</p>{{w.items.length?'':'No submissions yet'}}</div></section>
+<section *ngIf="tab==='Evaluation' && lookup" class="panel">
+<div class="panel-head"><h2>Collection lookup</h2><div class="actions"><button class="btn outline" (click)="filters={}">Reset filters</button><button class="btn outline" (click)="exportData(true)">Export Excel</button><button class="btn outline" (click)="lookup=false;selected.clear()">Cancel</button><button class="btn primary" [disabled]="!selected.size" (click)="add()">Add selected ({{selected.size}})</button></div></div>
+<div class="fields"><label *ngFor="let i of [1,0,2,6,7,8,9]">{{labels[i]}}<input type="search" [(ngModel)]="filters[columns[i]]"></label>
+<label>Min price<input type="number" [(ngModel)]="filters.min"></label><label>Max price<input type="number" [(ngModel)]="filters.max"></label>
+<label>Show allergens status<select [(ngModel)]="showAllergens"><option [ngValue]="false">No</option><option [ngValue]="true">Yes</option></select></label></div>
+<div class="table-wrap"><table><thead><tr><th>Add</th><th *ngFor="let l of labels">{{l}}</th><th *ngIf="showAllergens">Allergens</th></tr></thead>
+<tbody><tr *ngFor="let f of catalogue" [class.pick]="selected.has(f.id)"><td><input type="checkbox" [attr.aria-label]="f.name" [disabled]="has(f)" [checked]="selected.has(f.id)||has(f)" (change)="selected.has(f.id)?selected.delete(f.id):selected.add(f.id)"></td><td *ngFor="let k of columns">{{f[k]??'—'}}</td><td *ngIf="showAllergens">{{f.allergens||'—'}}</td></tr></tbody></table></div><p *ngIf="!catalogue.length">No matching formulas.</p></section>
+<section *ngIf="tab==='Evaluation' && !lookup" class="panel">
+<div class="panel-head"><h2>Formula evaluation</h2><div class="actions" *ngIf="!released"><button class="btn outline" (click)="lookup=true">Collection</button><button class="btn primary" [disabled]="busy||!dirty" (click)="save()">Save evaluation</button></div></div>
+<p *ngIf="!rows.length">Choose one or more finished formulas from Collection.</p>
+<div class="table-wrap" *ngIf="rows.length"><table><thead><tr><th>#</th><th>R</th><th>Name</th><th>Code</th><th>Final code</th><th>Status</th><th>Selling price</th><th>%</th><th>Olfactory</th><th>Application</th><th>Comments</th><th>Creator</th><th>Evaluator</th></tr></thead>
+<tbody><tr *ngFor="let x of rows;index as i" (input)="dirty=true" (change)="dirty=true"><td>{{i+1}}</td><td>{{x.decision==='Rework'?'R':'—'}}</td><td>{{x.f.name}}</td><td>{{x.f.code}}</td><td>{{x.f.final_code}}</td>
+<td><select aria-label="Decision" [(ngModel)]="x.decision" [disabled]="!!x.submission_id||released"><option value="">Choose</option><option>Rework</option><option>Drop</option><option>Finalize</option></select></td>
+<td *ngFor="let k of ['price','dosage']"><input type="number" [attr.aria-label]="k" [disabled]="!!x.submission_id||released" [(ngModel)]="x[k]"></td>
+<td *ngFor="let k of ['olfactory','application','notes']"><input [attr.aria-label]="k" [disabled]="!!x.submission_id||released" [(ngModel)]="x[k]"></td><td>{{x.f.creator||'—'}}</td><td>{{x.by||ws.auth.user()?.displayName}}</td></tr></tbody></table></div>
+<p class="muted" *ngIf="rows.length">Save decisions before opening Submissions. The catalogue price becomes the client quote. Sales enters the final selling price later.</p></section>
+<section class="panel" *ngIf="tab==='Submissions'">
+<h2>Client submissions</h2><p *ngIf="!finals.length">Finalize a formula and save the evaluation first.</p>
+<div class="table-wrap" *ngIf="finals.length"><table><thead><tr><th>Name</th><th>Final code</th><th>Submission name</th><th>Status</th><th>Comments</th><th>Code</th><th>Olfactory</th><th>Selling price</th><th>%</th><th>Submission code</th><th>Regulatory status</th></tr></thead>
+<tbody><tr *ngFor="let x of finals"><td>{{x.f.name}}</td><td>{{x.f.final_code}}</td><td><input placeholder="Client-facing name" [(ngModel)]="x.name" [disabled]="!!x.submission_id"></td>
+<td><button class="btn primary" [disabled]="busy||!!x.submission_id||!x.name?.trim()" (click)="submit(x)">{{x.submission_id?'Submitted':'Submit Item'}}</button></td>
+<td><input aria-label="Comments" [(ngModel)]="x.comments" [disabled]="!!x.submission_id"></td><td>{{x.f.code}}</td><td>{{x.olfactory}}</td><td>{{x.price}}</td><td>{{x.dosage}}</td><td>{{x.submission_id||'—'}}</td><td>{{x.f.regulatory||'—'}}</td></tr></tbody></table></div>
+<p>Submit each item, then open Post Submissions to request shipping.</p></section>
+<section class="panel" *ngIf="tab==='Post Submissions'">
+<div class="panel-head"><h2>{{released?'Submitted':'Review before shipping'}}</h2><button class="btn primary" *ngIf="!released" [disabled]="busy||!ready" (click)="post('submit-project')">Submit Project</button></div>
+<p *ngIf="!ready&&!released">Submit all finalized items and resolve any rework to continue.</p>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>FRG/FLV code</th><th>FRG/FLV name</th><th>Submission code</th><th>Submission name</th><th>Client price</th><th>Recommended dosage</th><th>Request oil</th><th>Request application</th><th>Request regulatory documents</th><th>Request MSDS</th><th>Send to shipping</th><th>Comments</th></tr></thead>
+<tbody><tr *ngFor="let r of w.items;index as i"><td>{{i+1}}</td><td>{{r.code}}</td><td>{{r.product}}</td><td *ngFor="let k of ['id','name','quote','recommended_dosage','oil','application_request','regulatory','msds','shipping','comments']">{{r.item[k]??'—'}}</td></tr></tbody></table></div></section>
+</ng-container>
