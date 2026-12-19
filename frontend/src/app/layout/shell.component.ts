@@ -1,10 +1,11 @@
+import {ThemeComponent} from '../core/theme.component';
 import {Location} from '@angular/common';
 import {Workspace} from '../core/workspace';
 import {Component,inject} from '@angular/core';
 import {Router,RouterLink,RouterLinkActive,RouterOutlet} from '@angular/router';
 import {CommonModule} from '@angular/common';
 import {AuthService} from '../core/auth.service';
-@Component({standalone:true,imports:[RouterLink,RouterLinkActive,RouterOutlet,CommonModule],template:`
+@Component({standalone:true,imports:[ThemeComponent,RouterLink,RouterLinkActive,RouterOutlet,CommonModule],template:`
 <div class="app-layout" (keydown.escape)="menu=false;fav=false">
 <button class="shade" *ngIf="menu" (click)="menu=false" aria-label="Close menu"></button>
 <aside class="sidebar" [class.shown]="menu" (click)="menu=false">
@@ -29,7 +30,7 @@ import {AuthService} from '../core/auth.service';
 <a routerLink="/">Home</a><button class="text-btn" aria-label="Favourites" (click)="fav=!fav">★</button>
 <a routerLink="/notes">Notes</a><a routerLink="/settings">Settings</a>
 <div class="fav-menu" *ngIf="fav"><a *ngFor="let m of w.favourites" [routerLink]="m[1]">{{m[0]}}</a><a routerLink="/settings">Manage favourites</a></div><a routerLink="/messages" aria-label="Inbox"><svg width="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M5 17h14l-1-5q0-9-6-9t-6 9zM10 20q2 2 4 0"/></svg></a>
-<div class="avatar">{{initials}}</div><div class="user-meta"><b>{{auth.user()?.displayName}}</b><small>{{role}}</small></div></div>
+<app-theme/><div class="avatar">{{initials}}</div><div class="user-meta"><b>{{auth.user()?.displayName}}</b><small>{{role}}</small></div></div>
 </header><section class="content"><router-outlet (activate)="fav=false"/></section></main></div>`})
 export class ShellComponent {
  w=inject(Workspace);loc=inject(Location);fav=false;constructor(){this.w.load()}

@@ -107,3 +107,41 @@ fieldset{border:0;min-width:0;padding:0;margin:0}.tabs{justify-content:flex-star
 .table-wrap td input[type=number],.table-wrap td input[aria-label="Client Feedback"],.table-wrap td select{min-width:110px}
 @media(max-width:1090px){.mail-layout{grid-template-columns:1fr}.sales-grid a{padding:20px;grid-column:span 3}}
 @media(max-width:650px){.sales-grid{display:flex;flex-direction:column;gap:12px}.sales-grid a div{margin-bottom:10px}.sales-grid svg{width:39px;padding:8px}.sales-grid a{padding:17px 20px}}
+
+/* The workspace defaults to light. Printed documents always use the light palette. */
+.login-page app-theme{position:absolute;right:24px;top:20px}
+.login-page{padding:76px 0}
+.theme-toggle{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #dce0ef;border-radius:24px;background:#f7f8fc;color:#444560;font-size:12px;font-weight:600}
+.theme-toggle svg{width:17px;height:17px;color:#6046cd}
+.theme-toggle:focus-visible{outline:3px solid #9183e9;outline-offset:3px}
+.theme-track{background:#858ca5;border-radius:16px;width:26px;padding:3px}
+.theme-track:before{content:'';display:block;background:white;width:10px;height:10px;border-radius:50%;transition:transform .16s}
+.theme-toggle[aria-checked=true] .theme-track{background:#8463fa}
+.theme-toggle[aria-checked=true] .theme-track:before{transform:translateX(10px)}
+.topbar{height:auto;min-height:74px;padding-block:10px}
+.searchbar{flex:1;max-width:370px;min-width:0}
+@media(max-width:1200px){.topbar{flex-wrap:wrap}.topbar .user-meta{display:none}}
+@media(max-width:680px){.top-actions{width:100%;justify-content:space-between}.top-actions app-theme{order:-1}.topbar{gap:8px}}
+@media print{app-theme{display:none}}
+@media screen{
+ html.dark{--canvas:#111522;--card:#1b2133;--field:#141a2b;--line:#364059;--ink:#f1f3ff;--hint:#b5bfd7;--link:#b8adff;--picked:#332e58}
+ html.dark,html.dark :is(body,app-root,.app-layout,.main,.content,.login-page){color-scheme:dark;background:var(--canvas);color:var(--ink)}
+ html.dark :is(.topbar,.sidebar,.panel,.stat,.title-card,.login-card,.fav-menu,.module,.quick a,.metrics button,.modules a:not(:nth-child(2)),.sales-grid a:not(:nth-child(3)),.ring div,dialog,.sheet-actions){
+ background:var(--card)!important;color:var(--ink)!important;border-color:var(--line)!important}
+ html.dark :is(.panel-head,.message,.tabs,.sales-records,th,td,.sheet h3,fieldset){border-color:var(--line)!important}
+ html.dark :is(.brand,.project-name,.legend b,.ring b,.metrics strong,.stat-value,.module b,h1,h2,h3,legend,.detail-grid dd){color:var(--ink)!important}
+ html.dark :is(.sidebar-caption,.sidebar-foot,.sidebar>a:not(.brand),.text-btn,.date,.muted,.user-meta small,.lead p,.title-card p,.login-card p,.login-card small,.module small,.empty,.legend,.message p,.detail-grid dt,.sales-grid a:not(:nth-child(3)) p,.context,.ring div,label,small,footer){color:var(--hint)!important}
+ html.dark :is(a:not(.btn),summary,.eyebrow,.menu,.theme-toggle svg,.sheet-actions){color:var(--link)}
+ html.dark :is(.queue-card,.modules a:nth-child(2),.sales-grid a:nth-child(3)){color:white}
+ html.dark :is(input:not([type=checkbox]),select,textarea,.searchbar,.theme-toggle,.btn.outline,.main-tabs .btn,.sales-records td.writable){color:var(--ink)!important;background:var(--field)!important;border-color:var(--line)!important}
+ html.dark :is(input,textarea)::placeholder{color:#9faac6}
+ html.dark :is(input[readonly],fieldset:disabled input,select:disabled,th,.sales-records td,.progress-point,.modules a span,.sales-grid strong){background:#252e45!important;color:var(--hint)!important}
+ html.dark td{color:#dce3f7}
+ html.dark :is(.sidebar>a.active,.sidebar>a:hover,.main-tabs .btn[aria-pressed=true],.metrics .picked,.records tr.chosen td,.mail-table tr.chosen td,.sales-records .active-row td,tr:hover td,.avatar,.module-icon,.progress-point.done){background:var(--picked)!important;color:#e4deff!important}
+ html.dark :is(.metrics .picked,.main-tabs .btn[aria-pressed=true],.module:hover,.theme-toggle:hover,.btn.outline:hover,.quick a:hover){border-color:#a696ff!important}
+ html.dark .alert{background:#4c2737;color:#ffc4d1}
+ html.dark .success{background:#173f39;color:#a9f4d6}
+ html.dark :is(.btn.primary,.btn:not(.outline),.panel button:not([class])){background:#624bcf;color:white}
+ html.dark .main-tabs .btn:not([aria-pressed=true]){background:var(--field);color:var(--hint)}
+ html.dark dialog::backdrop{background:#030512aa}
+}
