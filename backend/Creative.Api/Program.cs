@@ -139,7 +139,10 @@ app.MapPost("/api/messages/batch",async(long[] ids,bool archive,Db source,Claims
 app.MapGet("/api/service-projects",async(Db source)=>{
  await using var db=await source.Open();
  return Results.Ok(await db.QueryAsync("""
- select p.id,p.name,p.status,p.outcome,p.dosage,p.deadline::text as internal_date,
+ select p.id,p.name,p.status,p.outcome,p.dosage,p.volume,
+ (select name from project_types where id=p.project_type_id) as project_type,
+ (select u.display_name from project_events e join users u on u.id=e.actor_user_id
+ where e.project_id=p.id and e.event_type='ProjectCreated' order by e.id limit 1) as entered_by,p.deadline::text as internal_date,
  p.request_data->>'Deadline' as client_date,p.request_data->>'End Use Country' as country,
  p.request_data->>'Division' as division,p.request_data->>'Date of Brief' as brief_date,
  (select min(created_at) from project_events where project_id=p.id and event_type='ProjectCreated') as created,
@@ -181,13 +184,6 @@ projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json
  await using var tx=await db.BeginTransactionAsync();
  var workArgs=new{id,actor=Actor(u),op,payload=data.GetRawText()};
  await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
- if(op=="result" && data.TryGetProperty("selling",out _)){
-   await db.ExecuteAsync("""
-    update submissions set selling=(cast(@payload as jsonb)->>'selling')::numeric,
-    feedback=cast(@payload as jsonb)->>'feedback'
-    where project_id=@id and id=(cast(@payload as jsonb)->>'id')::bigint
-    """,workArgs,tx);
- }
  await tx.CommitAsync();
  return Results.NoContent();
 });

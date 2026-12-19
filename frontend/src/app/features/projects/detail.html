@@ -38,14 +38,14 @@
 <div *ngIf="d.selected" class="form-grid">
 <label>Client name for formula #{{d.selected}}<input [(ngModel)]="d.name"></label>
 <label>Pricing<select [(ngModel)]="d.pricing"><option>Manual</option><option>Cost</option></select></label>
-<ng-container *ngIf="d.pricing==='Manual'"><label>Quote<input type="number" [(ngModel)]="d.quote"></label><label>Selling price<input type="number" [(ngModel)]="d.selling"></label></ng-container>
-<ng-container *ngIf="d.pricing==='Cost'"><label>Quote markup %<input type="number" [(ngModel)]="d.quoteMarkup"></label><label>Sales markup %<input type="number" [(ngModel)]="d.saleMarkup"></label></ng-container>
+<ng-container *ngIf="d.pricing==='Manual'"><label>Quote<input type="number" [(ngModel)]="d.quote"></label></ng-container>
+<ng-container *ngIf="d.pricing==='Cost'"><label>Quote markup %<input type="number" [(ngModel)]="d.quoteMarkup"></label></ng-container>
 <button (click)="run('select',d.selected)">Create submission</button></div>
 <button *ngIf="auth.hasRole('Evaluator') && w.items" (click)="run('release')">Submit project for shipping</button>
 </section></ng-container>
 <section class="panel" *ngFor="let r of w.items">
 <h2>{{r.item.name}} · {{r.item.status}} · {{r.item.shipping}} · {{r.item.result}}</h2>
-<p>Quote {{r.item.quote}} · Selling {{r.item.selling}} · {{r.shipment?.courier}} {{r.shipment?.docket}}</p>
+<p>Quote {{r.item.quote}} · Selling {{r.item.selling ?? '—'}} · {{r.shipment?.courier}} {{r.shipment?.docket}}</p>
 <ng-container *ngIf="w.status==='Open'">
 <button *ngIf="auth.hasRole('Evaluator') && r.item.status==='Draft'" (click)="run('submit',r.item.id)">Submit item</button>
 <div class="form-grid" *ngIf="auth.hasRole('Shipper') && r.item.shipping==='Requested' && !r.sample">
@@ -57,8 +57,7 @@
 <div *ngIf="auth.hasRole('Shipper') && r.sample?.status==='Closed'">
 <button class="btn outline" *ngFor="let t of ['Sample Letter','Internal','With Price','Without Price']" (click)="print(r,t)">Print {{t}}</button>
 <div class="form-grid" *ngIf="!r.shipment"><label>Docket<input [(ngModel)]="d.docket"></label><label>Courier<input [(ngModel)]="d.courier"></label><label>Dispatch date<input type="date" [(ngModel)]="d.date"></label><button (click)="run('dispatch',r.item.id)">Close shipment</button></div></div>
-<div *ngIf="auth.hasRole('Sales') && r.shipment"><select [(ngModel)]="d.result"><option>Won</option><option>Lost</option></select><button (click)="run('result',r.item.id)">Record result</button></div>
 </ng-container></section>
-<section class="panel" *ngIf="auth.hasRole('Sales') && w.status!=='Closed'"><select [(ngModel)]="d.outcome"><option>Win</option><option>Loss</option><option>Abandoned</option></select><button (click)="run('close')">Close project permanently</button></section>
+<a *ngIf="auth.hasRole('Sales')" class="btn primary" routerLink="/customer-service" [queryParams]="{project:id}">Customer Service · Feedback and closure</a>
 <section class="panel"><h2>Project history</h2><p *ngFor="let e of w.events">{{e.created_at | date:'medium'}} · {{e.event_type}} · User #{{e.actor_user_id}}</p></section>
-<div id="paper" *ngIf="printRow"><h1>{{printType}}</h1><p>{{p.customerName}} · {{p.name}}</p><h2>{{printRow.item.name}}</h2><p>{{printRow.sample.made}} {{printRow.sample.unit}}</p><p *ngIf="printType==='With Price'">Price {{printRow.item.selling}}</p><p *ngIf="printType==='Internal'">Formula #{{printRow.item.formula_id}} · {{printRow.sample.notes}}</p><p *ngIf="printType==='Sample Letter'">Please find the enclosed sample for evaluation. We welcome your feedback.</p></div>
+<div id="paper" *ngIf="printRow"><h1>{{printType}}</h1><p>{{p.customerName}} · {{p.name}}</p><h2>{{printRow.item.name}}</h2><p>{{printRow.sample.made}} {{printRow.sample.unit}}</p><p *ngIf="printType==='With Price'">Price {{printRow.item.quote}}</p><p *ngIf="printType==='Internal'">Formula #{{printRow.item.formula_id}} · {{printRow.sample.notes}}</p><p *ngIf="printType==='Sample Letter'">Please find the enclosed sample for evaluation. We welcome your feedback.</p></div>

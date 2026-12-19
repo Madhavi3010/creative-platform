@@ -25,10 +25,26 @@ begin
  select id into strict s from submissions where project_id=p;
  perform advance(p,a,'submit',jsonb_build_object('id',s));
  perform advance(p,a,'release','{}');
+ if not exists(select from submissions where id=s and selling is null and shipping='Requested') then raise exception 'Unexpected initial price or shipping status'; end if;
+ begin
+  perform advance(p,a,'result',jsonb_build_object('id',s,'result','Won','selling',90));
+  raise exception 'Early feedback accepted' using errcode='XX000';
+ exception when raise_exception then null; end;
  perform advance(p,a,'request',jsonb_build_object('id',s,'quantity',3,'unit','g'));
  perform advance(p,a,'make',jsonb_build_object('id',s,'made',3));
  perform advance(p,a,'dispatch',jsonb_build_object('id',s,'docket','01','courier','Example','date',current_date));
- perform advance(p,a,'result',jsonb_build_object('id',s,'result','Won'));
+ if not exists(select from projects where id=p and status='Open') then raise exception 'Project closed on dispatch'; end if;
+ perform advance(p,a,'result',jsonb_build_object('id',s,'result','Rework','feedback','Adjust'));
+ begin
+  perform advance(p,a,'close','{"outcome":"Win"}');
+  raise exception 'Rework closed' using errcode='XX000';
+ exception when raise_exception then null; end;
+ begin
+  perform advance(p,a,'result',jsonb_build_object('id',s,'result','Won'));
+  raise exception 'Missing selling price accepted' using errcode='XX000';
+ exception when raise_exception then null; end;
+ perform advance(p,a,'result',jsonb_build_object('id',s,'result','Won','selling',90,'feedback','Approved'));
+ if not exists(select from submissions where id=s and selling=90 and feedback='Approved' and quote<>selling) then raise exception 'Feedback not persisted'; end if;
  perform advance(p,a,'close','{"outcome":"Win"}');
  if not exists(select from projects where id=p and status='Closed') then raise exception 'Closure failed'; end if;
  end loop;

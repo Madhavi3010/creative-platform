@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
@@ -22,8 +22,8 @@ Set local environment variables ConnectionStrings__Creative (Host=localhost;Data
 1. Sales creates a project. The fresh seed has customer and application ID 1. Type 1 selects Collection and 2 selects Matching.
 2. Admin assigns a manager, evaluator, shipper and a perfumer for Matching. Save allocation and separately approve on the project page. Reallocation clears approval.
 3. The assigned evaluator starts the project. For Matching, the perfumer creates a formula totaling 100%, finalizes with a unique code and sends it. The evaluator can request corrections with feedback. Create a fresh draft with a new code for corrections. Select approved formulas or finished Collection entries.
-4. Enter both prices manually or apply separate percentage markups to weighted ingredient cost. Review prices, submit each item, then release the project to shipping.
-5. Shipper requests a sample. Sampler records quantity made. Shipper prints the four basic browser templates and records dispatch. Sales records item outcomes and closes the project.
+4. Enter the quote manually or apply a markup to weighted ingredient cost. Review prices, submit each item, then release the project to shipping.
+5. Shipper requests a sample. Sampler records quantity made. Shipper prints the four basic browser templates and records dispatch. Sales enters final selling prices and item feedback after shipping, then closes the project.
 
 ## Scope and checks
 
@@ -41,4 +41,8 @@ Notes are visible to every signed-in user. Favourites are personal. Pending coun
 
 ## Sales workspace
 
-On an existing installation through migration 003, apply db/migrations/004.sql once as creative_owner before upgrading the API. Single-role Sales accounts open the five-module home. Multi-role users retain the combined dashboard. Pending counts cover all New and Open projects. Customer Service groups submitted open projects under Submitted and abandoned projects under Cancelled. This does not change the stored project status. The inbox uses per-user read and archive flags. Existing workflow events supply sender information when a matching event exists. Other messages display System. The standalone review file contains synthetic records and separate demo authentication. Never use those credentials for production.
+On an existing installation through migration 003, apply db/migrations/004.sql once as creative_owner before upgrading the API. Single-role Sales accounts open the five-module home. Multi-role users retain the combined dashboard. Pending counts cover all New and Open projects. Submitted and Cancelled are additional lookup filters for submissions and abandoned projects. This does not change the stored project status. The inbox uses per-user read and archive flags. Existing workflow events supply sender information when a matching event exists. Other messages display System. The standalone review file contains synthetic records and separate demo authentication. Never use those credentials for production.
+
+## Sales feedback update
+
+After migration 004 apply 005.sql once before upgrading the API. Existing prices are preserved. New submissions start without a selling price. A positive selling price is required for Won. Rework keeps the project open without automatic reassignment. Win and Loss require all items to be shipped and decided. Abandonment remains an early exit.
