@@ -90,11 +90,11 @@ projects.MapPut("/{id:long}/request",async(long id,NewProjectRequest payload,Db 
         return Results.BadRequest(new{error="Choose an active customer."});
     var changed=await db.ExecuteAsync("""
      update projects set name=@Name,customer_id=@CustomerId,project_type_id=@ProjectTypeId,
-     application_id=@ApplicationId,dosage=@Dosage,volume=@Volume,project_manager_id=@ProjectManagerId,
-     description=@Description,request_data=cast(@data as jsonb),approved=false
-     where id=@id and status='New'
+     application_id=@ApplicationId,dosage=@Dosage,volume=@Volume,project_manager_id=case when status='New' then @ProjectManagerId else project_manager_id end,
+     description=@Description,request_data=cast(@data as jsonb),approved=case when status='New' then false else approved end
+     where id=@id and (status='New' or (status='Open' and project_type_id=@ProjectTypeId))
      """,new{id,payload.Name,payload.CustomerId,payload.ProjectTypeId,payload.ApplicationId,payload.Dosage,payload.Volume,payload.ProjectManagerId,payload.Description,data=payload.Details?.GetRawText()??"{}"},tx);
-    if(changed!=1)return Results.BadRequest(new{error="Only New projects can be edited."});
+    if(changed!=1)return Results.BadRequest(new{error="Closed projects cannot be edited. Open projects must keep their original workflow type."});
     await db.ExecuteAsync("insert into project_events(project_id,event_type,actor_user_id) values(@id,'RequestUpdated',@actor)",new{id,actor=Actor(caller)},tx);
     await tx.CommitAsync();return Results.Ok(new{id});
 }).RequireAuthorization(p=>p.RequireRole("Sales"));
@@ -190,7 +190,7 @@ projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
  'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,
  case when @technical then (select json_agg(i) from formula_items i where i.formula_id=h.id) end as items
  from formulas h where project_id=p.id or (not t.requires_perfumer and project_id is null and status='Finalized')) f),
- 'items',(select json_agg(json_build_object('item',s,
+ 'items',(select json_agg(json_build_object('item',to_jsonb(s)||jsonb_build_object('shipping',case when s.shipping='None' then 'Pending' else s.shipping end),
  'product',(select name from formulas where id=s.formula_id),
  'requests',(select json_agg(sr order by sr.id desc) from sales_samples sr where sr.submission_id=s.id),
  'responses',(select json_agg(cf order by cf.id desc) from client_feedback cf where cf.submission_id=s.id),

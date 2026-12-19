@@ -32,7 +32,16 @@ begin
  exception when raise_exception then null; end;
  perform service_action(p,a,'service-details',jsonb_build_object('id',s,'oil','Requested','msds','Received','recommended_dosage',7.5));
  perform service_action(p,a,'service-details',jsonb_build_object('id',s,'oil','ORF','name','Revised','quote',135,'comments','forbidden','shipping','Shipped'));
- if not exists(select from submissions where id=s and msds='Received' and oil='ORF' and name='Revised' and quote=135 and comments is null and recommended_dosage is null and shipping='Requested') then raise exception 'Details not saved'; end if;
+ if not exists(select from submissions where id=s and msds='Received' and oil='ORF' and name='Revised' and quote=135 and comments is null and recommended_dosage is null and shipping='Shipped') then raise exception 'Details not saved'; end if;
+ perform service_action(p,a,'service-details',jsonb_build_object('id',s,'shipping','Drop'));
+ if (select shipping from submissions where id=s)<>'Drop' then raise exception 'Drop failed'; end if;
+ perform service_action(p,a,'service-details',jsonb_build_object('id',s,'shipping','Pending'));
+ if (select shipping from submissions where id=s)<>'None' then raise exception 'Pending failed'; end if;
+ perform service_action(p,a,'service-details',jsonb_build_object('id',s,'shipping','Requested'));
+ begin
+  perform service_action(p,a,'service-details',jsonb_build_object('id',s,'msds','Request'));
+  raise exception 'Invalid MSDS accepted' using errcode='XX000';
+ exception when raise_exception then null; end;
  begin
   perform service_action(p,a,'service-details',jsonb_build_object('id',s,'oil','Request'));
   raise exception 'Invalid oil option accepted' using errcode='XX000';

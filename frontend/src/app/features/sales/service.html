@@ -1,9 +1,9 @@
 <div class="lead"><h1>Customer Service</h1>
-<div class="actions" *ngIf="!editing"><button class="btn outline" (click)="lookup=true;reset()">Project Lookup</button>
+<div class="actions" *ngIf="!editing&&!dirty"><button class="btn outline" (click)="lookup=true;reset()">Project Lookup</button>
 <button *ngIf="p" class="btn outline" (click)="history=!history;lookup=false">History</button>
 <button *ngIf="p&&!lookup" class="btn outline" (click)="p=null;lookup=true;reset()">Close view</button>
 <button *ngIf="p&&!lookup&&w.auth.hasRole('Sales')" class="btn outline" (click)="requestForm(false)">Copy project</button>
-<button *ngIf="p&&!lookup&&w.auth.hasRole('Sales')" class="btn outline" [disabled]="p.status!=='New'" title="Only New projects can be edited" (click)="requestForm(true)">Edit project</button>
+<button *ngIf="p&&!lookup&&sheetEditable" class="btn outline" (click)="tab='Project';sub='Details';projectFocus()">Edit project</button>
 <button *ngIf="p&&!lookup" class="btn outline" (click)="open(p,true)">Refresh</button>
 <a *ngIf="p" class="btn outline"  [routerLink]="['/projects',p.id]">Project details</a></div></div>
 <p *ngIf="message" class="success">{{message}}</p><p *ngIf="error" class="alert">{{error}}</p>
@@ -23,10 +23,40 @@
 <div class="fields"><label>Project Status<p>{{p.status}}</p></label><label>Country<p>{{p.country||'—'}}</p></label><label>Dosage<p>{{p.dosage}}%</p></label><label>Application<p>{{p.application}}</p></label><label>Client Deadline<p [class.alert]="overdue(p.client_date)">{{(p.client_date|date:'dd/MM/yyyy')||'—'}}</p></label><label>Internal Deadline<p [class.alert]="overdue(p.internal_date)">{{(p.internal_date|date:'dd/MM/yyyy')||'—'}}</p></label></div>
 <p *ngIf="work.outcome">Project close status · {{work.outcome}}</p></section>
 <section class="panel" *ngIf="history"><h2>History</h2><p *ngFor="let e of work.events">{{e.created_at|date:'medium'}} · {{e.event_type}}</p></section>
-<div class="actions tabs"><button *ngFor="let key of ['Project','Submissions','Feedback']" class="btn" [disabled]="!!editing||busy" [class.outline]="tab!==key" (click)="tab=key">{{key}}</button></div>
+<div class="actions tabs"><button *ngFor="let key of ['Project','Submissions','Feedback']" class="btn" [disabled]="!!editing||busy||dirty" [class.outline]="tab!==key" (click)="tab=key">{{key}}</button></div>
 <section class="panel" *ngIf="tab==='Project'">
-<div class="actions tabs"><button *ngFor="let key of ['Details','Attachments','Submissions','Notes']" class="btn" [disabled]="!!editing||busy" [class.outline]="sub!==key" (click)="sub=key">{{key}}</button></div>
-<div *ngIf="sub==='Details'"><h2>Project Information Sheet</h2><div class="fields"><label *ngFor="let x of sheet()">{{x[0]}}<p class="long">{{x[1]??'—'}}</p></label></div></div>
+<div class="actions tabs"><button *ngFor="let key of ['Details','Attachments','Submissions','Notes']" class="btn" [disabled]="!!editing||busy||dirty" [class.outline]="sub!==key" (click)="sub=key">{{key}}</button></div>
+<div *ngIf="sub==='Details'">
+<div class="panel-head"><h2>Project Information Sheet</h2><span class="muted">{{sheetEditable?'Edit fields directly':'Read only'}}</span></div>
+<fieldset [disabled]="!sheetEditable||busy" (input)="dirty=true" (change)="dirty=true" class="sheet">
+<div class="fields">
+<label>Division<input [(ngModel)]="details.Division"></label>
+<label>Entered By<input readonly [value]="p.entered_by||'—'"></label>
+<label>Project Type<select [(ngModel)]="form.projectTypeId" [disabled]="p.status!=='New'"><option *ngFor="let t of refs.types" [ngValue]="t.id">{{t.name==='Collection'?'New Product Development':t.name}}</option><option *ngIf="!refs.types" [ngValue]="p.project_type_id">{{p.project_type}}</option></select></label>
+<label>Date of Brief<input type="date" [(ngModel)]="details['Date of Brief']"></label>
+<label>Deadline<input type="date" [(ngModel)]="details.Deadline"></label>
+<label>Project Name<input id="sheetName" [(ngModel)]="form.name"></label>
+<label>Customer Name<select [(ngModel)]="form.customerId" (ngModelChange)="customerChanged()"><option *ngIf="!customer" [ngValue]="p.customer_id">{{p.customer}}</option><option *ngFor="let c of refs.customers" [ngValue]="c.id">{{c.name}}</option></select></label>
+<label>Contact Name<input list="contactOptions" [(ngModel)]="details.contact"><datalist id="contactOptions"><option *ngFor="let c of customer?.profile?.contacts" [value]="c.Name"></option></datalist></label>
+<label>End Use Country<input [(ngModel)]="details['End Use Country']"></label>
+<label>Application<select [(ngModel)]="form.applicationId"><option *ngIf="!refs.applications" [ngValue]="p.application_id">{{p.application}}</option><option *ngFor="let a of refs.applications" [ngValue]="a.id">{{a.name}}</option></select></label>
+<label>Dosage (%)<input type="number" min="0" max="100" [(ngModel)]="form.dosage"></label>
+<label>Dosage Range / Ratio<input [(ngModel)]="details['Dosage Range / Ratio']"></label>
+</div>
+<h3>Pricing & volume</h3><div class="fields">
+<label>Target Price Min<input type="number" [(ngModel)]="details.min"></label>
+<label>Target Price Max<input type="number" [(ngModel)]="details.max"></label>
+<label>Currency<input [(ngModel)]="details.Currency"></label>
+<label>First Order<input type="number" [(ngModel)]="form.volume"></label>
+<label>First Order Unit<input [(ngModel)]="details['First Order Unit']"></label>
+<label>Per Years<input type="number" [(ngModel)]="details.year"></label>
+<label>Per Years Unit<input [(ngModel)]="details['Per Years Unit']"></label></div>
+<h3>Sample & base</h3><div class="fields">
+<label *ngFor="let key of ['Request #','Request Sample Type','Sample Quantity','Sample Unit','Send To','Base Type','Base','Base Quantity','Base Unit','Base Dosage %','Benchmark','Target Consumer','Variants/Item','Others']">{{key}}<input [(ngModel)]="details[key]"></label></div>
+<div class="fields"><label *ngFor="let key of ['Sample Notes','Client Sample Notes','Stability Notes']">{{key}}<textarea rows="3" [(ngModel)]="details[key]"></textarea></label></div>
+</fieldset>
+<div class="actions sheet-actions" *ngIf="sheetEditable"><span role="status">{{dirty?'Unsaved changes':message}}</span><span class="alert" *ngIf="error">{{error}}</span><button class="btn outline" [disabled]="!dirty||busy" (click)="loadSheet();error=message=''">Cancel</button><button class="btn primary" [disabled]="!dirty||busy" (click)="saveSheet()">Save details</button></div>
+</div>
 <p *ngIf="sub==='Attachments'">{{work.details?.files?.join(', ')||'No attachments'}}</p>
 <div *ngIf="sub==='Notes'"><p *ngFor="let k of ['Client Sample Notes','Sample Notes','Stability Notes']">{{k}} · {{work.details?.[k]||'—'}}</p></div></section>
 <section class="panel" *ngIf="tab!=='Project'||sub==='Submissions'">
@@ -38,7 +68,7 @@
 <div class="actions" *ngIf="work.items?.length && !editing">
 <ng-container *ngIf="!isFeedback">
 
-<button class="btn primary" title="Request Sample" [disabled]="!editable||selected?.item.shipping==='None'||pending" (click)="launch('sales-sample',popup)"><svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM10 7v3l-4 3v8h12v-8l-4-3V7M6 15h12"/></svg>Request Sample</button>
+<button class="btn primary" title="Request Sample" [disabled]="!editable||['Pending','Drop','None'].includes(selected?.item.shipping)||pending" (click)="launch('sales-sample',popup)"><svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM10 7v3l-4 3v8h12v-8l-4-3V7M6 15h12"/></svg>Request Sample</button>
 </ng-container>
 <button *ngIf="isFeedback" class="btn primary" title="Client Feedback" [disabled]="!editable||selected?.item.shipping!=='Shipped'" (click)="launch('result',popup)">
 <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16q3-6 6 0M14 9h5M14 13h5"/></svg>Client Feedback</button>

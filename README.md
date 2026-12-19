@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
@@ -52,3 +52,7 @@ After migration 004 apply 005.sql once before upgrading the API. Existing prices
 After 005, apply db/migrations/006.sql as creative_owner. Sales sample requests are routed to the assigned shipper. Acknowledgement means receipt of instructions only. The shipper still raises the production request in the existing workflow. Repeat requests preserve previous shipment records. The four request flags are manual tracking fields. No external documents or emails are sent.
 
 After migration 006 apply 007.sql to restrict Sales grid updates to the submission name, quote and request statuses. Oil uses the original ORF list. Shipping follows dispatch. Feedback updates are restricted to shipped items.
+
+### Sales inline editing
+
+Apply 008.sql after 007.sql. Sales can amend New and Open project details. Changing an Open project's workflow type or manager is blocked. New edits reset approval. Closed projects stay locked. Pending maps to the existing None database status. Sales can explicitly change shipping status for submitted items without creating or deleting a courier record. Drop retains the item and is not a client result. The current Win/Loss rule still requires shipped, decided items.

@@ -11,27 +11,47 @@ export class ServiceComponent{
  rows:any[]=[];divisions:string[]=[];p:any;work:any;choice:any;error='';busy=false;
  status='Open';by='Name';q='';division='';tab='Project';sub='Details';lookup=true;outcome='';history=false;
  cols=['Project','Name','Project Date','Status','Division','Customer Short Name','Customer Name','Creators'];
- constructor(){this.http.get<any[]>('/api/service-projects').subscribe({next:r=>{
+ refs:any={};form:any;details:any;dirty=false;
+ constructor(){if(this.w.auth.hasRole('Sales'))this.http.get('/api/lookups').subscribe({next:r=>this.refs=r,error:()=>this.error='Customer and application data unavailable.'});this.http.get<any[]>('/api/service-projects').subscribe({next:r=>{
  this.rows=r;this.divisions=[...new Set(r.map(x=>x.division).filter(Boolean))];this.choice=this.visible()[0];
  const record=r.find(x=>x.id===this.id);if(record)this.open(record)
  },error:()=>this.error='Project lookup unavailable.'})}
  selected:any;message='';draft:any;
  overdue(value:string){return value && this.p.status!=='Closed' && value<formatDate(new Date(),'yyyy-MM-dd','en-US')}
- sheet(){
- const p=this.p,d=this.work.details||{};
- const date=(v:any)=>v?formatDate(v,'dd/MM/yyyy','en-US'):'';
- const units=(v:any,u:any)=>v==null?'':v+' '+(u||'');
- return Object.entries({
- 'Division':p.division,'Entered By':p.entered_by,'Project Type':p.project_type==='Collection'?'Project - New Product Development':p.project_type,
- 'Date of Brief':date(p.brief_date||p.created),'Deadline':date(p.client_date),'Project Name':p.name,'Customer Name':p.customer,
- 'Contact Name':d.contact,'End Use Country':p.country,'Application':p.application,'Dosage':units(p.dosage,'%'),
- 'Dosage Range / Ratio':d['Dosage Range / Ratio'],'Target Price':d.min==null?'':d.min+' – '+(d.max??d.min)+' '+(d.Currency||''),
- 'Request #':d['Request #'],'Request Sample Type':d['Request Sample Type'],'First Order':units(p.volume,d['First Order Unit']),
- 'Per Years':units(d.year,d['Per Years Unit']),'Sample Quantity':units(d['Sample Quantity'],(d['Sample Unit']||'')+' / Item'),
- 'Send To':d['Send To'],'Base Type':d['Base Type'],'Base':d.Base,'Base Quantity':units(d['Base Quantity'],(d['Base Unit']||'')+' / Item'),
- 'Base Dosage':units(d['Base Dosage %'],'%'),'Benchmark':d.Benchmark,'Target Consumer':d['Target Consumer'],
- 'Variants/Item':d['Variants/Item'],'Others':d.Others,'Sample Notes':d['Sample Notes'],'Client Sample Notes':d['Client Sample Notes'],'Stability Notes':d['Stability Notes']
- })
+ get customer(){return this.refs.customers?.find((c:any)=>c.id===this.form.customerId)}
+ get sheetEditable(){return this.w.auth.hasRole('Sales') && this.p.status!=='Closed'}
+ projectFocus(){setTimeout(()=>document.getElementById('sheetName')?.focus(),0)}
+ loadSheet(){
+  const p=this.p;
+  this.form={name:p.name,customerId:p.customer_id,projectTypeId:p.project_type_id,applicationId:p.application_id,
+   dosage:p.dosage,volume:p.volume,projectManagerId:this.work.manager,description:p.description};
+  this.details={Division:p.division,'Date of Brief':p.brief_date||(p.created?formatDate(p.created,'yyyy-MM-dd','en-US'):''),
+   Deadline:p.client_date,'End Use Country':p.country,...this.work.details};
+  this.dirty=false
+ }
+ customerChanged(){
+  const c=this.customer;const profile=c?.profile||{};
+  Object.assign(this.details,{contact:profile.contacts?.[0]?.Name||'',location:profile.locations?.[0]?.Location||'',
+   'End Use Country':profile.locations?.[0]?.Country||profile.Country||'',code:c?.code,Currency:profile.Currency||this.details.Currency})
+ }
+ saveSheet(){
+  if(this.busy||!this.sheetEditable)return;
+  if(!this.form.name?.trim()||!this.form.customerId||!this.form.applicationId||!(this.form.volume>0)||this.form.dosage==null||this.form.dosage<0||this.form.dosage>100){
+   this.error='Enter project name, customer, application, positive first order and dosage between 0 and 100.';return
+  }
+  if(this.details.max!=null&&this.details.min!=null&&this.details.max<this.details.min){this.error='Maximum target price must be at least the minimum.';return}
+  this.busy=true;this.error=this.message='';
+  this.http.put('/api/projects/'+this.p.id+'/request',{...this.form,details:this.details}).subscribe({
+   next:()=>{
+    const d=this.details,f=this.form;
+    Object.assign(this.p,{name:f.name,customer_id:f.customerId,customer:this.customer?.name,customer_code:this.customer?.code,
+     short_name:this.customer?.profile?.short,project_type_id:f.projectTypeId,project_type:this.refs.types?.find((x:any)=>x.id===f.projectTypeId)?.name,
+     application_id:f.applicationId,application:this.refs.applications?.find((x:any)=>x.id===f.applicationId)?.name,
+     dosage:f.dosage,volume:f.volume,division:d.Division,country:d['End Use Country'],brief_date:d['Date of Brief'],client_date:d.Deadline});
+    this.divisions=[...new Set(this.rows.map(x=>x.division).filter(Boolean))];
+    this.work.details={...d};this.dirty=false;this.busy=false;this.message='Project details saved.';this.open(this.p,true)
+   },error:e=>{this.error=e.error?.error||'Could not save project details.';this.busy=false}
+  })
  }
  matches(r:any){return this.status==='All'||r.status===this.status||(this.status==='Submitted'&&r.submitted)||(this.status==='Cancelled'&&r.outcome==='Abandoned')}
  get ready(){return this.work.items?.length>0&&this.work.items.every((r:any)=>r.item.shipping==='Shipped'&&['Won','Lost'].includes(r.item.result))}
@@ -44,7 +64,7 @@ export class ServiceComponent{
  if(!r||this.busy||this.editing)return;
  this.error='';this.busy=true;
  this.http.get<any>('/api/projects/'+r.id+'/work').subscribe({next:x=>{
- this.p=r;this.work=x;r.status=x.status;r.outcome=x.outcome;this.lookup=false;this.busy=false;
+ this.p=r;this.work=x;this.loadSheet();r.status=x.status;r.outcome=x.outcome;this.lookup=false;this.busy=false;
  this.draft=null;this.selected=x.items?.find((a:any)=>a.item.id===this.selected?.item.id)||x.items?.find((a:any)=>a.item.shipping==='Shipped')||x.items?.[0];
  if(!refresh){this.message='';this.tab='Project';this.sub='Details';this.outcome='';this.history=false}
  },error:()=>{this.busy=false;this.error='Cannot open this project.'}})
@@ -59,12 +79,14 @@ export class ServiceComponent{
  }
  editing:any=null;
  oilOptions=['---','N/A','ORF','Requested','Received'];
+ documentOptions=['---','N/A','Requested','Received'];
+ shippingOptions=['Pending','Requested','Shipped','Drop'];
  otherOptions=['---','N/A','Request','Requested','Received'];
  key(index:number){
   if(this.isFeedback)return index===5?'selling':index===8?'result':'';
-  return index===2?'name':index===5?'quote':index>=7&&index<=10?this.flags[index-7][0]:''
+  return index===2?'name':index===5?'quote':index===11?'shipping':index>=7&&index<=10?this.flags[index-7][0]:''
  }
- options(key:string){return key==='oil'?this.oilOptions:key==='result'?['Pending','Won','Rework','Lost']:this.otherOptions}
+ options(key:string){return key==='shipping'?this.shippingOptions:['regulatory','msds'].includes(key)?this.documentOptions:key==='oil'?this.oilOptions:key==='result'?['Pending','Won','Rework','Lost']:this.otherOptions}
  rowEditable(r:any){return this.w.auth.hasRole('Sales')&&this.p.status==='Open'&&r.item.status==='Submitted'&&(!this.isFeedback||r.item.shipping==='Shipped')}
  trackColumn(index:number){return index}
  updateRow(r:any,key:string,value:any){
@@ -83,7 +105,8 @@ export class ServiceComponent{
   const e=this.editing;
   const payload:any={id:e.id};
   const keys=this.isFeedback?['selling','result','feedback']:['name','quote',...this.flags.map(x=>x[0])];
-  for(const k of keys)payload[k]=e[k];
+  for(const k of keys)if(this.isFeedback||e[k]!==this.selected.item[k])payload[k]=e[k];
+  if(!this.isFeedback&&e.shipping!==this.selected.item.shipping)payload.shipping=e.shipping;
   this.busy=true;this.error='';
   this.http.post('/api/projects/'+this.p.id+'/work/'+(this.isFeedback?'result':'service-details'),payload).subscribe({
    next:()=>{this.editing=null;this.busy=false;this.message='Changes saved.';this.open(this.p,true)},
