@@ -17,3 +17,12 @@ fieldset label{margin-bottom:8px}
 #servicePrint{display:none}
 @media(max-width:900px){.panel-head{flex-wrap:wrap}.panel-head .actions{justify-content:flex-start}}
 @media print{#servicePrint,#servicePrint *{visibility:visible}#servicePrint{display:block;position:absolute;top:0;left:0;width:100%;background:white}#servicePrint th,#servicePrint td{font-size:8pt;padding:4px;overflow-wrap:anywhere}#servicePrint table{table-layout:fixed}}
+.sales-records td{background:#f4f5fa;padding:10px 7px}
+.sales-records td.writable{background:white;padding:6px 4px}
+.sales-records td.writable :is(input,select){background:white;border:1px solid #c7cce0;border-radius:6px;padding:8px 5px;margin:0;min-width:99px;font:inherit;color:#20253d}
+.sales-records td.writable input[required]{min-width:160px}
+.sales-records td.writable :is(input,select):focus{outline:2px solid #6856e4;outline-offset:0}
+.sales-records .active-row td:first-child{box-shadow:inset 3px 0 #6951d5}
+.sales-records th{padding:10px 6px}
+.sales-records td.writable select{min-width:111px}
+@media(min-width:1100px){.sales-records td:nth-child(3),.sales-records th:nth-child(3){position:sticky;left:0;z-index:1;box-shadow:1px 0 #e0e3ec}}

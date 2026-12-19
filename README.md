@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
@@ -50,3 +50,5 @@ After migration 004 apply 005.sql once before upgrading the API. Existing prices
 ### Customer Service actions
 
 After 005, apply db/migrations/006.sql as creative_owner. Sales sample requests are routed to the assigned shipper. Acknowledgement means receipt of instructions only. The shipper still raises the production request in the existing workflow. Repeat requests preserve previous shipment records. The four request flags are manual tracking fields. No external documents or emails are sent.
+
+After migration 006 apply 007.sql to restrict Sales grid updates to the submission name, quote and request statuses. Oil uses the original ORF list. Shipping follows dispatch. Feedback updates are restricted to shipped items.

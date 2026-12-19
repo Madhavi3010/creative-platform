@@ -41,7 +41,7 @@ export class ServiceComponent{
  reset(){this.choice=this.visible()[0]}
  export(){excel('Project Lookup',[this.cols,...this.visible().map(x=>this.values(x))])}
  open(r:any,refresh=false){
- if(!r||this.busy)return;
+ if(!r||this.busy||this.editing)return;
  this.error='';this.busy=true;
  this.http.get<any>('/api/projects/'+r.id+'/work').subscribe({next:x=>{
  this.p=r;this.work=x;r.status=x.status;r.outcome=x.outcome;this.lookup=false;this.busy=false;
@@ -56,6 +56,39 @@ export class ServiceComponent{
     model:{name:edit?r.name:r.name+' (copy)',description:r.description||'',volume:r.volume,dosage:r.dosage,
      customerId:r.customer_id,projectTypeId:r.project_type_id,applicationId:r.application_id,projectManagerId:this.work.manager},
     details:this.work.details}}})
+ }
+ editing:any=null;
+ oilOptions=['---','N/A','ORF','Requested','Received'];
+ otherOptions=['---','N/A','Request','Requested','Received'];
+ key(index:number){
+  if(this.isFeedback)return index===5?'selling':index===8?'result':'';
+  return index===2?'name':index===5?'quote':index>=7&&index<=10?this.flags[index-7][0]:''
+ }
+ options(key:string){return key==='oil'?this.oilOptions:key==='result'?['Pending','Won','Rework','Lost']:this.otherOptions}
+ rowEditable(r:any){return this.w.auth.hasRole('Sales')&&this.p.status==='Open'&&r.item.status==='Submitted'&&(!this.isFeedback||r.item.shipping==='Shipped')}
+ trackColumn(index:number){return index}
+ updateRow(r:any,key:string,value:any){
+  if(!this.rowEditable(r)||this.busy)return;
+  this.selected=r;this.error=this.message='';
+  if(!this.editing)this.editing={...r.item};
+  this.editing[key]=value
+ }
+ get invalidRow(){
+  const e=this.editing;
+  if(!e)return true;
+  return this.isFeedback?e.selling<0||(e.result==='Won'&&!(e.selling>0)):!e.name?.trim()||e.quote==null||e.quote<0
+ }
+ commitRow(){
+  if(this.busy||this.invalidRow)return;
+  const e=this.editing;
+  const payload:any={id:e.id};
+  const keys=this.isFeedback?['selling','result','feedback']:['name','quote',...this.flags.map(x=>x[0])];
+  for(const k of keys)payload[k]=e[k];
+  this.busy=true;this.error='';
+  this.http.post('/api/projects/'+this.p.id+'/work/'+(this.isFeedback?'result':'service-details'),payload).subscribe({
+   next:()=>{this.editing=null;this.busy=false;this.message='Changes saved.';this.open(this.p,true)},
+   error:err=>{this.busy=false;this.error=err.error?.error||'Check the values and try saving again.'}
+  })
  }
  mode='';printing=false;
  flags=[['oil','Request Oil'],['application_request','Request Application'],['regulatory','Request Regulatory Documents'],['msds','Request MSDS']];
@@ -89,7 +122,7 @@ export class ServiceComponent{
   return d.recommended_dosage<0||d.recommended_dosage>100
  }
  save(op:string,popup?:HTMLDialogElement){
-  if(this.busy||op==='close'&&!confirm('Close project permanently?'))return;
+  if(this.editing||this.busy||op==='close'&&!confirm('Close project permanently?'))return;
   this.busy=true;this.error='';
   this.http.post('/api/projects/'+this.p.id+'/work/'+op,popup?this.draft:{outcome:this.outcome}).subscribe({
    next:()=>{popup?.close();this.busy=false;this.message=op==='result'?'Feedback saved.':op==='sales-sample'?'Sample requested.':op==='close'?'Project closed.':'Submission updated.';this.open(this.p,true)},

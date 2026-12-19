@@ -31,7 +31,12 @@ begin
   raise exception 'Early feedback accepted' using errcode='XX000';
  exception when raise_exception then null; end;
  perform service_action(p,a,'service-details',jsonb_build_object('id',s,'oil','Requested','msds','Received','recommended_dosage',7.5));
- if not exists(select from submissions where id=s and msds='Received' and recommended_dosage=7.5) then raise exception 'Details not saved'; end if;
+ perform service_action(p,a,'service-details',jsonb_build_object('id',s,'oil','ORF','name','Revised','quote',135,'comments','forbidden','shipping','Shipped'));
+ if not exists(select from submissions where id=s and msds='Received' and oil='ORF' and name='Revised' and quote=135 and comments is null and recommended_dosage is null and shipping='Requested') then raise exception 'Details not saved'; end if;
+ begin
+  perform service_action(p,a,'service-details',jsonb_build_object('id',s,'oil','Request'));
+  raise exception 'Invalid oil option accepted' using errcode='XX000';
+ exception when raise_exception then null; end;
  perform service_action(p,a,'sales-sample',jsonb_build_object('id',s,'quantity',5,'unit','g','printCode',true,'printName',true,'printProject',false,'sortBy','Ingredient Code','direction','Ascending'));
  perform service_action(p,a,'acknowledge',jsonb_build_object('id',s,'requestId',(select id from sales_samples where submission_id=s)));
  if not exists(select from sales_samples where submission_id=s and received_at is not null) then raise exception 'Missing acknowledgement'; end if;
