@@ -63,3 +63,6 @@ For existing databases through 008 apply 009.sql as creative_owner before upgrad
 
 ### Evaluator
 Apply migration 010 after 009 before upgrading the API. Open Evaluation, select an approved New project, start it and choose Collection. Save decisions, then submit each finalized item under its client-facing name. Submit Project releases all items together. Rework blocks release until resolved. The project stays Open. Sales records the actual selling price separately. Optional formulas.catalogue JSON keys are code, type, creator, olfactory, application, price (number), currency and allergens. Missing prices require manual entry. Matching uses the existing perfumer review flow.
+
+### Local demo from Git
+From frontend run npm install and npm run demo. Open http://localhost:4300 and use evaluator, rakesh or admin with password demo. This separate Angular configuration uses sample data only. The rose-oil example is a demo copy. Projects and assignments persist in local storage for this browser and origin. Use synthetic data only. Refresh requires signing in again. The demo cannot import unsaved projects from earlier offline files. Use npm start for the normal API-backed application.

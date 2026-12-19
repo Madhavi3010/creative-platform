@@ -13,8 +13,8 @@
 <label>Search<input type="search" placeholder="Type to filter" [(ngModel)]="query"></label>
 <label>Status<select [(ngModel)]="status"><option value="">All</option><option>New</option><option>Open</option><option>Submitted</option><option>Closed</option></select></label><label>Division<select [(ngModel)]="division"><option value="">All</option><option *ngFor="let d of divisions">{{d}}</option></select></label></div>
 <div class="table-wrap"><table><thead><tr><th>Project</th><th>Name</th><th>Customer</th><th>Type</th><th>Target date</th><th>Status</th><th>Division</th><th>Project date</th><th>Customer short name</th><th>Creators</th></tr></thead>
-<tbody><tr *ngFor="let x of projects"><td>{{x.id|number:'6.0-0'}}</td><td><a [routerLink]="['/projects',x.id,'evaluation']">{{x.name}}</a></td><td>{{x.customerName}}</td><td>{{x.projectType}}</td><td>{{x.deadline||'—'}}</td><td>{{x.status}}</td><td>{{x.division}}</td><td>{{(x.created|date:'dd/MM/yyyy')||x.brief_date}}</td><td>{{x.short_name||'—'}}</td><td>{{x.creators||'—'}}</td></tr></tbody></table></div>
-<p *ngIf="!projects.length">No matching projects. Try All.</p></section>
+<tbody><tr *ngFor="let x of projects"><td>{{x.id|number:'6.0-0'}}</td><td><a [routerLink]="['/projects',x.id,'evaluation']">{{x.name}}</a><small *ngIf="x.demoCopy"> · Demo copy</small></td><td>{{x.customerName}}</td><td>{{x.projectType}}</td><td>{{x.deadline||'—'}}</td><td>{{x.status}}</td><td>{{x.division}}</td><td>{{(x.created|date:'dd/MM/yyyy')||x.brief_date}}</td><td>{{x.short_name||'—'}}</td><td>{{x.creators||'—'}}</td></tr></tbody></table></div>
+<p *ngIf="!projects.length">No matches among your assigned projects. Check the name or ask Admin to verify the evaluator assignment.</p></section>
 <ng-container *ngIf="w && p">
 <section class="panel" *ngIf="history"><h2>Project history</h2><p *ngFor="let e of w.events">{{e.created_at|date:'medium'}} · {{e.event_type}} · #{{e.actor_user_id}}</p></section>
 <section class="panel">
