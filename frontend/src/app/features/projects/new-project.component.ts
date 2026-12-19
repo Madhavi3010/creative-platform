@@ -12,7 +12,22 @@ export class NewProjectComponent{
  tabs=['Project','Regulatory Requirements / Application Type','Description','Attachments','Resource Allocation'];
  d:any={'Date of Brief':new Date().toISOString().slice(0,10),Currency:'INR','First Order Unit':'kg','Per Years Unit':'kg','Sample Unit':'ml','Base Unit':'g'};
  flags=['Need To Evaluated Sample?','Client Base Provided?','Oil Sample Provided?','GC Analysis Required for Oil Sample?','Other Client Sample Provided?'];
- constructor(){this.api.lookups().subscribe({next:x=>this.refs=x,error:()=>this.error='Could not load masters.'})}
+ editId?:number;
+ constructor(){
+  const source=this.router.getCurrentNavigation()?.extras.state?.['source'];
+  this.api.lookups().subscribe({next:x=>{
+   this.refs=x;
+   if(!source)return;
+   this.editId=source.editId;this.model={...source.model};
+   if(this.refs.customers?.some((c:any)=>c.id===this.model.customerId)){
+    this.choose();
+    const profile=this.customer.profile;
+    this.contact=profile?.contacts?.find((c:any)=>c.Name===source.details?.contact)||this.contact;
+    this.location=profile?.locations?.find((l:any)=>l.Location===source.details?.location)||this.location;
+   }else this.model.customerId=null;
+   Object.assign(this.d,source.details);
+   if(!this.editId){delete this.d.files;delete this.d['Request #']}
+  },error:()=>this.error='Could not load masters.'})}
  choose(){
   this.customer=this.refs.customers.find((x:any)=>x.id===this.model.customerId);
   const p=this.customer.profile||{};
@@ -23,6 +38,6 @@ export class NewProjectComponent{
  save(){
   this.busy=true;
   this.model.details={...this.d,location:this.location.Location,contact:this.contact.Name,code:this.customer.code};
-  this.api.createProject(this.model).subscribe({next:r=>this.router.navigate(['/projects',r.id]),error:e=>{this.error=e.error?.error||'Check project fields.';this.busy=false}})
+  (this.editId?this.w.http.put<{id:number}>("/api/projects/"+this.editId+"/request",this.model):this.api.createProject(this.model)).subscribe({next:r=>this.router.navigate(['/projects',r.id]),error:e=>{this.error=e.error?.error||'Check project fields.';this.busy=false}})
  }
 }

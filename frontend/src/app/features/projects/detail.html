@@ -46,6 +46,12 @@
 <section class="panel" *ngFor="let r of w.items">
 <h2>{{r.item.name}} · {{r.item.status}} · {{r.item.shipping}} · {{r.item.result}}</h2>
 <p>Quote {{r.item.quote}} · Selling {{r.item.selling ?? '—'}} · {{r.shipment?.courier}} {{r.shipment?.docket}}</p>
+<div *ngIf="auth.hasRole('Shipper')"><section class="panel" *ngFor="let req of r.requests">
+<h2>Sales sample request #{{req.id}}</h2><p>{{req.quantity}} {{req.unit}} · {{req.notes}}</p>
+<p>Ingredient code {{req.print_code?'Yes':'No'}} · Ingredient name {{req.print_name?'Yes':'No'}} · Project details {{req.print_project?'Yes':'No'}}</p>
+<p>{{req.sort_by}} · {{req.direction}}</p><p *ngIf="req.received_at">Acknowledged</p>
+<button *ngIf="!req.received_at&&w.status==='Open'" (click)="d.requestId=req.id;d.quantity=req.quantity;d.unit=req.unit;d.notes=req.notes;d.printCode=req.print_code;d.printName=req.print_name;run('acknowledge',r.item.id)">Acknowledge and fill sample details</button>
+</section></div>
 <ng-container *ngIf="w.status==='Open'">
 <button *ngIf="auth.hasRole('Evaluator') && r.item.status==='Draft'" (click)="run('submit',r.item.id)">Submit item</button>
 <div class="form-grid" *ngIf="auth.hasRole('Shipper') && r.item.shipping==='Requested' && !r.sample">

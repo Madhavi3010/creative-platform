@@ -81,6 +81,23 @@ projects.MapPost("",async (NewProjectRequest payload,Db source,ClaimsPrincipal c
     await db.ExecuteAsync("INSERT INTO project_events (project_id, event_type, actor_user_id, details) VALUES (@id,'ProjectCreated',@actor,'Created')",new{id,actor=long.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!)},tx);
     await tx.CommitAsync();return Results.Created($"/api/projects/{id}",new{id});
 }).RequireAuthorization(p=>p.RequireRole("Sales"));
+projects.MapPut("/{id:long}/request",async(long id,NewProjectRequest payload,Db source,ClaimsPrincipal caller)=>{
+    if(string.IsNullOrWhiteSpace(payload.Name)||payload.Volume<=0||payload.Dosage<0||payload.Dosage>100)
+        return Results.BadRequest(new{error="Check project name, volume and dosage."});
+    await using var db=await source.Open();
+    await using var tx=await db.BeginTransactionAsync();
+    if(await db.ExecuteScalarAsync<int?>("select id from customers where id=@cid and active for share",new{cid=payload.CustomerId},tx)==null)
+        return Results.BadRequest(new{error="Choose an active customer."});
+    var changed=await db.ExecuteAsync("""
+     update projects set name=@Name,customer_id=@CustomerId,project_type_id=@ProjectTypeId,
+     application_id=@ApplicationId,dosage=@Dosage,volume=@Volume,project_manager_id=@ProjectManagerId,
+     description=@Description,request_data=cast(@data as jsonb),approved=false
+     where id=@id and status='New'
+     """,new{id,payload.Name,payload.CustomerId,payload.ProjectTypeId,payload.ApplicationId,payload.Dosage,payload.Volume,payload.ProjectManagerId,payload.Description,data=payload.Details?.GetRawText()??"{}"},tx);
+    if(changed!=1)return Results.BadRequest(new{error="Only New projects can be edited."});
+    await db.ExecuteAsync("insert into project_events(project_id,event_type,actor_user_id) values(@id,'RequestUpdated',@actor)",new{id,actor=Actor(caller)},tx);
+    await tx.CommitAsync();return Results.Ok(new{id});
+}).RequireAuthorization(p=>p.RequireRole("Sales"));
 projects.MapPut("/{id:long}/allocation",async (long id,AllocationRequest payload,Db source,ClaimsPrincipal caller)=>{
     if(payload.EvaluatorId is null)return Results.BadRequest(new{error="Evaluator is required."});
     await using var db=await source.Open();await using var tx=await db.BeginTransactionAsync();
@@ -117,7 +134,7 @@ app.MapGet("/api/messages",async(Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
  return Results.Ok(await db.QueryAsync("""
  select m.id,m.subject,m.body,m.read_at,m.created_at,coalesce(u.display_name,'System') as sender,
- case when e.event_type in ('dispatch','request') then 'Shipping Request'
+ case when e.event_type in ('dispatch','request','sales-sample') then 'Shipping Request'
       when e.event_type='make' then 'Sample Request' else 'Project Info' end as kind,
  p.id as project_id,c.name as customer,p.request_data->>'Deadline' as deadline,
  p.request_data->>'Request Sample Type' as sample_type,p.request_data->>'Sample Notes' as sample_notes
@@ -139,7 +156,7 @@ app.MapPost("/api/messages/batch",async(long[] ids,bool archive,Db source,Claims
 app.MapGet("/api/service-projects",async(Db source)=>{
  await using var db=await source.Open();
  return Results.Ok(await db.QueryAsync("""
- select p.id,p.name,p.status,p.outcome,p.dosage,p.volume,
+ select p.id,p.name,p.status,p.outcome,p.dosage,p.volume,p.customer_id,p.application_id,p.project_type_id,p.description,c.code as customer_code,
  (select name from project_types where id=p.project_type_id) as project_type,
  (select u.display_name from project_events e join users u on u.id=e.actor_user_id
  where e.project_id=p.id and e.event_type='ProjectCreated' order by e.id limit 1) as entered_by,p.deadline::text as internal_date,
@@ -173,7 +190,11 @@ projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
  'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,
  case when @technical then (select json_agg(i) from formula_items i where i.formula_id=h.id) end as items
  from formulas h where project_id=p.id or (not t.requires_perfumer and project_id is null and status='Finalized')) f),
- 'items',(select json_agg(json_build_object('item',s,'code',(select final_code from formulas where id=s.formula_id),'sample',a,'shipment',b)) from submissions s left join sample_requests a on a.submission_id=s.id left join shipments b on b.submission_id=s.id where s.project_id=p.id),
+ 'items',(select json_agg(json_build_object('item',s,
+ 'product',(select name from formulas where id=s.formula_id),
+ 'requests',(select json_agg(sr order by sr.id desc) from sales_samples sr where sr.submission_id=s.id),
+ 'responses',(select json_agg(cf order by cf.id desc) from client_feedback cf where cf.submission_id=s.id),
+ 'code',(select final_code from formulas where id=s.formula_id),'sample',a,'shipment',b) order by s.id) from submissions s left join sample_requests a on a.submission_id=s.id left join shipments b on b.submission_id=s.id where s.project_id=p.id),
  'events',(select json_agg(e order by e.id desc) from project_events e where project_id=p.id))::text
  from projects p join project_types t on t.id=p.project_type_id where p.id=@id and (@wide or exists(select from project_resources where project_id=p.id and user_id=@actor))
  """,new{id,actor=Actor(u),wide=u.IsInRole("Admin")||u.IsInRole("Sales")||u.IsInRole("Sampler"),technical=u.IsInRole("Perfumer")||u.IsInRole("Evaluator")});
@@ -183,7 +204,16 @@ projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json
  await using var db=await source.Open();
  await using var tx=await db.BeginTransactionAsync();
  var workArgs=new{id,actor=Actor(u),op,payload=data.GetRawText()};
- await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
+ if(op is "sales-sample" or "service-details" or "acknowledge")
+   await db.ExecuteAsync("select service_action(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
+ else
+   await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
+ if(op=="result")
+   await db.ExecuteAsync("""
+    insert into client_feedback(submission_id,author,selling,result,feedback)
+    select id,@actor,selling,result,feedback from submissions
+    where project_id=@id and id=(cast(@payload as jsonb)->>'id')::bigint
+    """,workArgs,tx);
  await tx.CommitAsync();
  return Results.NoContent();
 });

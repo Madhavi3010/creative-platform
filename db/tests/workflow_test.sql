@@ -30,6 +30,11 @@ begin
   perform advance(p,a,'result',jsonb_build_object('id',s,'result','Won','selling',90));
   raise exception 'Early feedback accepted' using errcode='XX000';
  exception when raise_exception then null; end;
+ perform service_action(p,a,'service-details',jsonb_build_object('id',s,'oil','Requested','msds','Received','recommended_dosage',7.5));
+ if not exists(select from submissions where id=s and msds='Received' and recommended_dosage=7.5) then raise exception 'Details not saved'; end if;
+ perform service_action(p,a,'sales-sample',jsonb_build_object('id',s,'quantity',5,'unit','g','printCode',true,'printName',true,'printProject',false,'sortBy','Ingredient Code','direction','Ascending'));
+ perform service_action(p,a,'acknowledge',jsonb_build_object('id',s,'requestId',(select id from sales_samples where submission_id=s)));
+ if not exists(select from sales_samples where submission_id=s and received_at is not null) then raise exception 'Missing acknowledgement'; end if;
  perform advance(p,a,'request',jsonb_build_object('id',s,'quantity',3,'unit','g'));
  perform advance(p,a,'make',jsonb_build_object('id',s,'made',3));
  perform advance(p,a,'dispatch',jsonb_build_object('id',s,'docket','01','courier','Example','date',current_date));

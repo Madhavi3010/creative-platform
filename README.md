@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
@@ -46,3 +46,7 @@ On an existing installation through migration 003, apply db/migrations/004.sql o
 ## Sales feedback update
 
 After migration 004 apply 005.sql once before upgrading the API. Existing prices are preserved. New submissions start without a selling price. A positive selling price is required for Won. Rework keeps the project open without automatic reassignment. Win and Loss require all items to be shipped and decided. Abandonment remains an early exit.
+
+### Customer Service actions
+
+After 005, apply db/migrations/006.sql as creative_owner. Sales sample requests are routed to the assigned shipper. Acknowledgement means receipt of instructions only. The shipper still raises the production request in the existing workflow. Repeat requests preserve previous shipment records. The four request flags are manual tracking fields. No external documents or emails are sent.

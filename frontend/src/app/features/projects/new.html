@@ -1,4 +1,4 @@
-<div class="lead"><div><h1>New Project</h1><p>Project code assigned on save · {{w.auth.user()?.displayName}}</p></div><span class="pill" data-status="New">New</span></div>
+<div class="lead"><div><h1>{{editId?'Edit Project':'New Project'}}</h1><p>{{editId?'Saving requires new Admin approval':'Project code assigned on save'}} · {{w.auth.user()?.displayName}}</p></div><span class="pill" data-status="New">New</span></div>
 <div class="tabs actions"><button class="btn" *ngFor="let t of tabs;index as i" [class.outline]="i!==tab" (click)="tab=i">{{t}}</button></div>
 <form #form="ngForm" (ngSubmit)="form.valid && save()">
 <div [hidden]="tab!==0"><section class="panel"><h2>Project details</h2><div class="fields">

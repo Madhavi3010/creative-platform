@@ -1,7 +1,11 @@
 <div class="lead"><h1>Customer Service</h1>
 <div class="actions"><button class="btn outline" (click)="lookup=true;reset()">Project Lookup</button>
 <button *ngIf="p" class="btn outline" (click)="history=!history;lookup=false">History</button>
-<a *ngIf="p" class="btn outline" [routerLink]="['/projects',p.id]">Project details</a></div></div>
+<button *ngIf="p&&!lookup" class="btn outline" (click)="p=null;lookup=true;reset()">Close view</button>
+<button *ngIf="p&&!lookup&&w.auth.hasRole('Sales')" class="btn outline" (click)="requestForm(false)">Copy project</button>
+<button *ngIf="p&&!lookup&&w.auth.hasRole('Sales')" class="btn outline" [disabled]="p.status!=='New'" title="Only New projects can be edited" (click)="requestForm(true)">Edit project</button>
+<button *ngIf="p&&!lookup" class="btn outline" (click)="open(p,true)">Refresh</button>
+<a *ngIf="p" class="btn outline"  [routerLink]="['/projects',p.id]">Project details</a></div></div>
 <p *ngIf="message" class="success">{{message}}</p><p *ngIf="error" class="alert">{{error}}</p>
 <section class="panel" *ngIf="lookup"><div class="panel-head"><h2>Project Lookup</h2>
 <div class="actions"><button class="btn outline" (click)="export()">Excel Export</button>
@@ -25,28 +29,73 @@
 <div *ngIf="sub==='Details'"><h2>Project Information Sheet</h2><div class="fields"><label *ngFor="let x of sheet()">{{x[0]}}<p class="long">{{x[1]??'—'}}</p></label></div></div>
 <p *ngIf="sub==='Attachments'">{{work.details?.files?.join(', ')||'No attachments'}}</p>
 <div *ngIf="sub==='Notes'"><p *ngFor="let k of ['Client Sample Notes','Sample Notes','Stability Notes']">{{k}} · {{work.details?.[k]||'—'}}</p></div></section>
-<section class="panel table-wrap" *ngIf="tab!=='Project'||sub==='Submissions'">
+<section class="panel" *ngIf="tab!=='Project'||sub==='Submissions'">
+<div class="panel-head"><h2>{{isFeedback?'Feedback':'Submissions'}}</h2>
+<div class="actions" *ngIf="work.items?.length">
+<ng-container *ngIf="!isFeedback">
+<button class="btn outline" title="Update request statuses and submission details" [disabled]="!editable" (click)="launch('service-details',popup)">Edit requests</button>
+<button class="btn primary" title="Request Sample" [disabled]="!editable||selected?.item.shipping==='None'||pending" (click)="launch('sales-sample',popup)"><svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM10 7v3l-4 3v8h12v-8l-4-3V7M6 15h12"/></svg>Request Sample</button>
+</ng-container>
+<button *ngIf="isFeedback" class="btn primary" title="Client Feedback" [disabled]="!editable||selected?.item.shipping!=='Shipped'" (click)="launch('result',popup)">
+<svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16q3-6 6 0M14 9h5M14 13h5"/></svg>Client Feedback</button>
+<button class="btn outline" (click)="exportRows()">Excel Export</button>
+<button class="btn outline" (click)="printTable()" title="Print table">Print</button>
+</div></div>
 <p *ngIf="!work.items?.length">No submissions yet.</p>
-<div class="panel-head" *ngIf="tab==='Feedback' && work.items?.length">
-<h2>Feedback</h2>
-<button class="btn primary" title="Client Feedback" [disabled]="draft||!selected||selected.item.shipping!=='Shipped'||p.status!=='Open'||busy" (click)="feedback(selected)">
-<svg width="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 16q3-6 6 0M14 9h5M14 13h5"/></svg>Client Feedback</button></div>
-<table *ngIf="work.items?.length"><thead><tr><th>Submission Code</th><th>Submission Name</th><th>Final Code</th><th>Quote Price</th><th>Selling Price</th><th>Recommended Dosage</th><th>Submission Status</th><th>Shipping Status</th><th>Item Status</th><th>Client Feedback - Last</th></tr></thead>
-<tbody><tr *ngFor="let r of work.items" [style.background]="selected===r?'#eeebff':''" (click)="draft ? null : (selected=r)">
-<td><button class="btn outline" [disabled]="draft" (click)="selected=r">{{r.item.id}}</button></td><td>{{r.item.name}}</td><td>{{r.code||'—'}}</td><td>{{r.item.quote|number:'1.2-2'}}</td>
-<td>{{(r.item.selling|number:'1.2-2')??'—'}}</td><td>{{p.dosage}}%</td><td>{{r.item.status}}</td><td>{{r.item.shipping}}</td>
-<td>{{r.item.result}}</td><td>{{r.item.feedback||'—'}}</td></tr></tbody></table>
-<ng-container *ngIf="tab==='Feedback' && p.status!=='Closed'">
-<p class="muted" *ngIf="selected && selected.item.shipping!=='Shipped'">Sales can enter the final price once this sample is shipped.</p>
-<section class="panel" *ngIf="draft">
-<h2>Client Feedback · {{draft.name}}</h2>
+<ng-container *ngIf="work.items?.length">
+<p class="muted" *ngIf="selected">Selected · {{selected.item.name}} · {{selected.item.status}} <span *ngIf="pending"> · Sample request awaiting shipper</span></p>
+<div class="table-wrap sales-records" tabindex="0" aria-label="Submission table">
+<table><thead><tr><th *ngFor="let title of headers">{{title}}</th></tr></thead>
+<tbody><tr *ngFor="let r of work.items;index as i" [class.active-row]="selected===r" (click)="selected=r" tabindex="0" (keydown.enter)="selected=r" [attr.aria-selected]="selected===r">
+<td *ngFor="let value of cells(r,i);index as n"><span [class.pill]="['Requested','Received','Shipped','Won','Lost','Rework','Pending'].includes(value)">{{value}}</span></td>
+</tr></tbody></table></div>
+<p *ngIf="isFeedback&&selected?.item.shipping!=='Shipped'" class="muted">Feedback is available after shipping.</p>
+<details *ngIf="selected?.requests?.length&&!isFeedback"><summary>Sample requests ({{selected.requests.length}})</summary>
+<div class="fields" *ngFor="let req of selected.requests"><span>#{{req.id}} · {{req.quantity}} {{req.unit}} · {{req.received_at?'Acknowledged':'Pending'}}</span><span>{{req.notes}}</span><span>{{req.sort_by}} · {{req.direction}}</span></div></details>
+<details *ngIf="selected?.responses?.length&&isFeedback"><summary>Feedback history</summary>
+<p *ngFor="let entry of selected.responses">{{entry.created_at|date:'medium'}} · {{entry.result}} · {{entry.selling??'—'}} · {{entry.feedback}}</p></details>
+</ng-container>
+<div class="fields" *ngIf="isFeedback && p.status!=='Closed'"><label>Project Close Status<select [(ngModel)]="outcome"><option value="">Select outcome</option><option [disabled]="!ready">Win</option><option [disabled]="!ready">Loss</option><option>Abandoned</option></select></label>
+<button class="btn primary" [disabled]="busy||!outcome||(outcome!=='Abandoned'&&!ready)" (click)="save('close')">Close Project</button></div>
+<p *ngIf="isFeedback&&!ready&&p.status!=='Closed'" class="muted">Win and Loss are available after all items have shipped and have a Won or Lost result.</p>
+</section>
+<dialog #popup aria-labelledby="actionTitle" (cancel)="busy && $event.preventDefault()" (close)="draft=null">
+<ng-container *ngIf="draft">
+<div class="panel-head"><div><div class="eyebrow">CUSTOMER SERVICE · {{code(p)}}</div><h2 id="actionTitle">{{mode==='result'?'Client Feedback':mode==='sales-sample'?'Sample Entry':'Submission requests'}}</h2></div>
+<button type="button" class="btn outline" aria-label="Close" [disabled]="busy" (click)="popup.close()">×</button></div>
+<p *ngIf="error" role="alert" class="alert">{{error}}</p>
+<div class="context">{{selected.item.name}} · {{p.customer}}</div>
+<ng-container *ngIf="mode==='sales-sample'">
+<div class="form-grid">
+<label>Product<input readonly [value]="selected.code||''"></label><label>Product Name<input readonly [value]="selected.product||''"></label>
+<label>Customer Code<input readonly [value]="p.customer_code||''"></label><label>Customer Name<input readonly [value]="p.customer"></label>
+<label>Project Code<input readonly [value]="code(p)"></label>
+<div class="quantity"><label>Sample Quantity<input type="number" min="0" step="any" [(ngModel)]="draft.quantity"></label><label>Unit<select [(ngModel)]="draft.unit"><option>g</option><option>ml</option><option>kg</option><option>L</option></select></label></div>
+<label>Sample Notes<textarea rows="7" [(ngModel)]="draft.notes"></textarea></label>
+<fieldset><legend>Print Preferences</legend>
+<label class="check"><input type="checkbox" [(ngModel)]="draft.printCode">Print Ingredient Code</label>
+<label class="check"><input type="checkbox" [(ngModel)]="draft.printName">Print Ingredient Name</label>
+<label class="check"><input type="checkbox" [(ngModel)]="draft.printProject">Print Project Details</label>
+<div class="quantity"><label>Sort Option<select [(ngModel)]="draft.sortBy"><option>Ingredient Code</option><option>Ingredient Name</option></select></label>
+<label>Order<select [(ngModel)]="draft.direction"><option>Ascending</option><option>Descending</option></select></label></div></fieldset>
+</div>
+<p class="muted">Save sends the request to the assigned shipper. Previous shipments are preserved.</p>
+</ng-container>
+<div class="form-grid" *ngIf="mode==='service-details'">
+<label *ngFor="let f of flags">{{f[1]}}<select [(ngModel)]="draft[f[0]]"><option value="">—</option><option>Request</option><option>Requested</option><option>Received</option></select></label>
+<label>Recommended Dosage (%)<input type="number" min="0" max="100" [(ngModel)]="draft.recommended_dosage"></label>
+<label>Olfactory<input [(ngModel)]="draft.olfactory"></label><label class="span2">Comments<textarea [(ngModel)]="draft.comments"></textarea></label>
+</div>
+<ng-container *ngIf="mode==='result'">
 <div class="fields"><label>Quote Price<input readonly [value]="draft.quote"></label>
 <label>Selling Price<input type="number" min="0" step="0.01" placeholder="Enter actual price" [(ngModel)]="draft.selling"></label>
 <label>Item Status<select [(ngModel)]="draft.result"><option>Pending</option><option>Won</option><option>Rework</option><option>Lost</option></select></label></div>
-<label>Client feedback<textarea rows="3" [(ngModel)]="draft.feedback"></textarea></label>
+<label>Client feedback<textarea rows="4" [(ngModel)]="draft.feedback"></textarea></label>
 <p *ngIf="draft.result==='Won' && !(draft.selling>0)">Enter the selling price for a won item.</p>
-<div class="actions"><button class="btn outline" (click)="draft=null">Cancel</button><button class="btn primary" [disabled]="busy||draft.selling<0||(draft.result==='Won'&&!(draft.selling>0))" (click)="save('result',draft)">Save feedback</button></div></section>
-<div class="fields"><label>Project Close Status<select [(ngModel)]="outcome"><option value="">Select outcome</option><option [disabled]="!ready">Win</option><option [disabled]="!ready">Loss</option><option>Abandoned</option></select></label>
-<button class="btn primary" [disabled]="busy||!outcome||draft||(outcome!=='Abandoned'&&!ready)" (click)="save('close')">Close Project</button></div>
-<p *ngIf="!ready" class="muted">Win and Loss are available once all samples have shipped and each item is Won or Lost.</p>
-</ng-container></section></ng-container>
+</ng-container>
+<div class="actions"><button class="btn outline" [disabled]="busy" (click)="popup.close()">Cancel</button>
+<button class="btn primary" [disabled]="busy||invalid" (click)="save(mode,popup)">{{mode==='result'?'Save feedback':mode==='sales-sample'?'Save request':'Save changes'}}</button></div>
+</ng-container></dialog>
+<section id="servicePrint" *ngIf="printing"><h2>{{p.name}} · {{p.customer}}</h2><p>{{isFeedback?'Feedback':'Submissions'}} · {{code(p)}}</p>
+<table><thead><tr><th *ngFor="let title of headers">{{title}}</th></tr></thead><tbody><tr *ngFor="let r of work.items;index as i"><td *ngFor="let value of cells(r,i)">{{value}}</td></tr></tbody></table></section>
+</ng-container>
