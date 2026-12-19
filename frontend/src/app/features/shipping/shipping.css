@@ -1,0 +1,7 @@
+.panel{padding:20px;min-width:0}.panel-head{padding:0;flex-wrap:wrap}h2{margin:6px 0}
+.fields{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+td,th{padding:13px;white-space:nowrap}tr.chosen td:first-child{box-shadow:inset 3px 0 #6155d4}
+input[type=checkbox]{width:auto;accent-color:#6052da}
+.table-wrap{max-height:360px;overflow:auto}
+article{padding:24px;border:1px solid #80809055;margin-top:15px;line-height:1.6}
+@media print{#paper{background:white;color:black;width:100%;border:0}#paper *{color:black}}

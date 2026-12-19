@@ -49,9 +49,15 @@ begin
  perform service_action(p,a,'sales-sample',jsonb_build_object('id',s,'quantity',5,'unit','g','printCode',true,'printName',true,'printProject',false,'sortBy','Ingredient Code','direction','Ascending'));
  perform service_action(p,a,'acknowledge',jsonb_build_object('id',s,'requestId',(select id from sales_samples where submission_id=s)));
  if not exists(select from sales_samples where submission_id=s and received_at is not null) then raise exception 'Missing acknowledgement'; end if;
- perform advance(p,a,'request',jsonb_build_object('id',s,'quantity',3,'unit','g'));
- perform advance(p,a,'make',jsonb_build_object('id',s,'made',3));
- perform advance(p,a,'dispatch',jsonb_build_object('id',s,'docket','01','courier','Example','date',current_date));
+ if jsonb_array_length(shipping_queue(a,false))=0 or shipping_queue(-1,false)<>'[]'::jsonb then raise exception 'Queue assignment failed'; end if;
+ perform shipping_action(p,a,'request',jsonb_build_object('id',s,'quantity',3,'unit','g','printProject',true,'direction','Descending'));
+ if not exists(select from jsonb_array_elements(shipping_queue(a,true)) x where (x->>'id')::bigint=s and x->'sample'->>'direction'='Descending') then raise exception 'Sampler handoff failed'; end if;
+ begin
+  perform shipping_action(p,a,'dispatch',jsonb_build_object('id',s,'docket','01','courier','Example','date',current_date));
+  raise exception 'Premature dispatch accepted' using errcode='XX000';
+ exception when raise_exception then null; end;
+ perform shipping_action(p,a,'make',jsonb_build_object('id',s,'made',3));
+ perform shipping_action(p,a,'dispatch',jsonb_build_object('id',s,'docket','01','courier','Example','date',current_date));
  if not exists(select from projects where id=p and status='Open') then raise exception 'Project closed on dispatch'; end if;
  perform advance(p,a,'result',jsonb_build_object('id',s,'result','Rework','feedback','Adjust'));
  begin

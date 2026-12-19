@@ -1,3 +1,4 @@
+import {ShippingComponent} from './features/shipping/shipping.component';
 import {EvaluationComponent} from './features/evaluation/evaluation.component';
 import {AdminComponent} from './features/admin/admin.component';
 import {inject} from '@angular/core';
@@ -29,6 +30,7 @@ export const routes: Routes = [
   {path:'',pathMatch:'full',component:SalesComponent,canMatch:[()=>inject(AuthService).user()?.roles.join() === 'Sales']},
   {path:'',pathMatch:'full',component:EvaluationComponent,canMatch:[()=>inject(AuthService).hasRole('Evaluator')],data:{home:true}},
   {path:'evaluation',component:EvaluationComponent,canActivate:[roleGuard(['Evaluator'])]},
+  {path:'',pathMatch:'full',component:ShippingComponent,canMatch:[()=>inject(AuthService).hasRole('Shipper','Sampler')]},
   {path:'',pathMatch:'full',component:HomeComponent},
   {path:'queue',canActivate:[roleGuard(['Admin','Evaluator','Perfumer','Shipper','Sampler'])],component:QueueComponent},
   {path:'projects',component:HomeComponent,data:{title:'Projects'}},
@@ -44,6 +46,8 @@ export const routes: Routes = [
   {path:'messages',component:MessagesComponent},
   {path:'collection',component:CollectionComponent,canActivate:[roleGuard(['Evaluator','Perfumer','Admin'])],data:{title:'Collection'}},
   {path:'customer-service',component:ServiceComponent,canActivate:[roleGuard(['Sales','Admin'])],data:{title:'Customer Service'}},
+  {path:'shipping',component:ShippingComponent,canMatch:[()=>inject(AuthService).hasRole('Shipper')]},
+  {path:'sample-manager',component:ShippingComponent,canActivate:[roleGuard(['Sampler'])],data:{sampling:true}},
   {path:'shipping',canActivate:[roleGuard(['Shipper','Admin'])],component:HomeComponent,data:{title:'Shipping Manager'}},
   {path:'dashboard',component:HomeComponent,data:{title:'Dashboard'}},
   {path:'reports',component:ToolsComponent,data:{title:'Reports'}},

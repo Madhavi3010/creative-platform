@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql -f db/migrations/009.sql -f db/migrations/010.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql -f db/migrations/009.sql -f db/migrations/010.sql -f db/migrations/011.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
@@ -66,3 +66,6 @@ Apply migration 010 after 009 before upgrading the API. Open Evaluation, select 
 
 ### Local demo from Git
 From frontend run npm install and npm run demo. Open http://localhost:4300 and use evaluator, rakesh or admin with password demo. This separate Angular configuration uses sample data only. The rose-oil example is a demo copy. Projects and assignments persist in local storage for this browser and origin. Use synthetic data only. Refresh requires signing in again. The demo cannot import unsaved projects from earlier offline files. Use npm start for the normal API-backed application.
+
+### Shipping and sampling
+Apply 011.sql after 010. The demo includes shipper and sampler (password demo). Use Coastal Linen or submit a project assigned to Dev. Request a sample, then sign in as sampler to enter the actual quantity, select Closed and save. As shipper review Details, print the appropriate letter and dispatch using a docket number, courier, date and Closed status. Sales sees Shipped. Demo data is browser-local. Shipping letters use the customer master address and require review before business use.

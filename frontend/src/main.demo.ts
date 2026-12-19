@@ -40,6 +40,12 @@ try{
  inbox.splice(0,inbox.length,...saved.inbox);
  }
 }catch{warnStorage()}
+// Existing previews may already contain work for this project. Preserve it.
+const coastal=projects.find(p=>p.id===2);
+if(coastal?.status==='Open'){
+ states[2]??={manager:2,status:'Open',approved:true,details:{Currency:'INR'},application:'Fine fragrance',events:[],formulas,items:[{code:'SQ00002',product:'Compound 4',requests:[],responses:[],item:{id:2612009,name:'Coastal Linen 01',status:'Submitted',shipping:'Requested',result:'Pending',quote:450,recommended_dosage:10,selling:null}}]};
+ states[2].team??=[{role:'Shipper',user_id:5}];
+}
 const demo:HttpInterceptorFn=req=>{
  const [, ,area,id,part,op]=req.url.split('/');
  const ok=(body:any)=>{
@@ -51,7 +57,7 @@ const demo:HttpInterceptorFn=req=>{
  const d:any=req.body||{};
  if(area==='auth'){
   const login=d.username.toLowerCase();
-  const person=({admin:['2','Administrator','Admin'],rakesh:['1','Rakesh','Sales'],evaluator:['3','Sara','Evaluator']} as Record<string,string[]>)[login];
+  const person=({admin:['2','Administrator','Admin'],rakesh:['1','Rakesh','Sales'],evaluator:['3','Sara','Evaluator'],shipper:['5','Dev','Shipper'],sampler:['6','Kiran','Sampler']} as Record<string,string[]>)[login];
   if(!person||d.password!=='demo')return throwError(()=>new Error('Invalid demo credentials'));
   session={token:'preview',user:{id:person[0],displayName:person[1],username:login,roles:[person[2]]}};
   return ok(session)
@@ -76,6 +82,20 @@ const demo:HttpInterceptorFn=req=>{
  }
  if(area==='messages')return ok(inbox.filter(m=>!m.archived))
  if(area==='service-projects')return ok(projects.filter(p=>!req.params.has('assigned')||states[p.id]?.team?.some((r:any)=>r.role==='Evaluator'&&r.user_id===+session.user.id)).map(p=>({...p,demoCopy:p.demoCopy,customer:p.customerName,customer_id:p.customerId||((p.id-1)%4+1),customer_code:people.find((x:any)=>x.name===p.customerName)?.code,project_type_id:p.projectType==='Collection'?1:2,application_id:p.applicationId||1,description:p.description,created:new Date(2026,11,p.id),division:p.details?.Division||'Frag-Silvassa',submitted:p.submitted||[2,5,12].includes(p.id),entered_by:'Rakesh',project_type:p.projectType,volume:p.volume??100,application:refs.applications.find((a:any)=>a.id===(p.applicationId||1))?.name,dosage:p.dosage??10,country:p.details?.['End Use Country']??'India',client_date:p.details?.Deadline||'2026-12-19',internal_date:p.internal_date||'2026-12-18',creators:p.projectType==='Matching'?'Perfumer':''})))
+ if(area==='shipping-queue'){
+  const sampling=req.params.get('sampling')==='true';
+  if(session.user.username!==(sampling?'sampler':'shipper'))return throwError(()=>new Error('Role required'));
+  return ok(projects.flatMap(p=>{
+   const w=states[p.id],c=people.find((v:any)=>v.name===p.customerName);
+   if(!w||(!sampling&&!w.team?.some((u:any)=>u.role==='Shipper'&&+u.user_id===+session.user.id)))return [];
+   return (w.items||[]).filter((r:any)=>r.item.status==='Submitted'&&['Requested','Shipped'].includes(r.item.shipping)&&(!sampling||r.sample)&&(p.status==='Open'||r.shipment)).map((r:any)=>({
+    ...r.item,pid:p.id,project:p.name,customer:p.customerName,customerCode:c?.code,address:c?.profile?.City,
+    currency:w.details?.Currency||'INR',application:w.application||p.application,formula:r.code,product:r.product,code:r.code,
+    dosage:r.item.recommended_dosage,sample:r.sample,shipment:r.shipment,sales:r.requests?.[0],
+    sender:sampling?'Dev':'Sara',requested:sampling?r.sample.requested_at:w.events?.find((e:any)=>e.event_type==='submit-project')?.created_at
+   }));
+  }));
+ }
  if(area==='queue')return ok(projects.filter(x=>x.status!=='Closed'&&(session.user.username!=='evaluator'||states[x.id]?.team?.some((r:any)=>r.user_id===3))));
  if(!id){
  if(req.method==='GET')return ok(projects);
@@ -119,9 +139,14 @@ const demo:HttpInterceptorFn=req=>{
  case 'select':w.items.push({item:{...d,id:w.items.length+1,status:'Draft',shipping:'None',result:'Pending',quote:d.pricing==='Cost'?100+Number(d.quoteMarkup):d.quote,selling:d.pricing==='Cost'?100+Number(d.saleMarkup):d.selling}});break;
  case 'submit':r.item.status='Submitted';break;
  case 'release':w.items.forEach((x:any)=>x.item.shipping='Requested');break;
- case 'request':r.sample={...d,status:'Open'};break;
- case 'make':r.sample.made=d.made;r.sample.status='Closed';break;
- case 'dispatch':r.shipment=d;r.item.shipping='Shipped';break;
+ case 'request':
+ if(session.user.username!=='shipper'||r.sample||r.item.shipping!=='Requested'||!(d.quantity>0)||!w.team?.some((a:any)=>a.role==='Shipper'&&+a.user_id===5))return throwError(()=>new Error('Invalid request'));
+ r.sample={...d,requested_at:new Date(),print_code:d.printCode,print_name:d.printName,print_project:d.printProject,sort_by:d.sortBy,direction:d.direction,made:null,status:'Open'};
+ if(d.requestId&&r.requests?.[0]?.id===d.requestId)r.requests[0].received_at=new Date();
+ break;
+ case 'acknowledge':r.requests.find((x:any)=>x.id===d.requestId).received_at=new Date();break;
+ case 'make':if(session.user.username!=='sampler'||r.sample?.status!=='Open'||!(d.made>0))return throwError(()=>new Error('Invalid sample'));r.sample.made=d.made;r.sample.status='Closed';break;
+ case 'dispatch':if(session.user.username!=='shipper'||!w.team?.some((a:any)=>a.role==='Shipper'&&+a.user_id===5)||r.sample?.status!=='Closed'||r.shipment||!d.docket?.trim()||!d.courier?.trim()||!d.date)return throwError(()=>new Error('Invalid shipment'));r.shipment={...d,dispatch_date:d.date,status:'Closed'};r.item.shipping='Shipped';break;
  case 'sales-sample':r.requests.unshift({id:1,quantity:d.quantity,unit:d.unit,notes:d.notes,sort_by:d.sortBy,direction:d.direction,print_code:d.printCode,print_name:d.printName,print_project:d.printProject});break;
  case 'service-details':Object.assign(r.item,d);break;
  case 'result':r.responses.unshift({...d,created_at:new Date()});Object.assign(r.item,{result:d.result,selling:d.selling,feedback:d.feedback});break;

@@ -55,6 +55,7 @@ export class ShellComponent {
  {label:'Studio',links:[
  {title:'Collection',url:'/collection',roles:['Evaluator','Perfumer','Admin'],icon:'M4 4h5v16H4zM12 5l5-1 4 15-5 1z'},
  {title:'Customer service',url:'/customer-service',roles:['Sales','Admin'],icon:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-7 8-7t8 7'},
+ {title:'Sample Manager',url:'/sample-manager',roles:['Sampler'],icon:'M8 3h8M10 3v7L4 20h16l-6-10V3M8 14h8'},
  {title:'Samples',url:'/samples',roles:['Sampler','Shipper'],icon:'M8 3h8M10 3v7L4 20h16l-6-10V3M8 14h8'},
- {title:'Shipping',url:'/shipping',roles:['Shipper'],icon:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10'}]}];
+ {title:'Shipping Manager',url:'/shipping',roles:['Shipper'],icon:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10'}]}];
 }

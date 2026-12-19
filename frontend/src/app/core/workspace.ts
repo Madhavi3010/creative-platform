@@ -10,7 +10,7 @@ export class Workspace {
   ['Messages','/messages'],['Project Manager','/projects'],['New Project','/projects/new','Sales','Admin'],
   ['Customer Service','/customer-service','Sales','Admin'],['Reports','/reports'],
   ['Collection','/collection','Evaluator','Admin','Perfumer'],['Evaluation','/evaluation','Evaluator'],
-  ['Formula Manager','/queue','Perfumer'],['Sample Manager','/samples','Shipper','Sampler'],
+  ['Formula Manager','/queue','Perfumer'],['Sample Manager','/sample-manager','Sampler'],
   ['Shipping Manager','/shipping','Shipper'],['Maintenance','/maintenance'],['Notes','/notes']
  ];
  get available(){return this.modules.filter(([name,url,...roles])=>name==='Maintenance'?this.can('Customer'):!roles.length||roles.some(r=>this.auth.user()?.roles.some(x=>x===r)))}

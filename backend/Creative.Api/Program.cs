@@ -214,7 +214,9 @@ projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json
  await using var db=await source.Open();
  await using var tx=await db.BeginTransactionAsync();
  var workArgs=new{id,actor=Actor(u),op,payload=data.GetRawText()};
- if(op is "evaluate" or "submit-item" or "submit-project")
+ if(op is "request" or "make" or "dispatch")
+   await db.ExecuteAsync("select shipping_action(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
+ else if(op is "evaluate" or "submit-item" or "submit-project")
    await db.ExecuteAsync("select evaluation_action(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
  else if(op is "select" or "submit" or "release" && await db.ExecuteScalarAsync<bool>("select exists(select from projects p join project_types t on t.id=p.project_type_id where p.id=@id and not t.requires_perfumer and (@op='select' or exists(select from evaluations where project_id=@id)))",new{id,op},tx))
    return Results.BadRequest(new{error="Use the Evaluation workspace."});
@@ -231,6 +233,12 @@ projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json
  await tx.CommitAsync();
  return Results.NoContent();
 });
+app.MapGet("/api/shipping-queue",async(bool sampling,Db source,ClaimsPrincipal u)=>{
+ if(!u.IsInRole(sampling?"Sampler":"Shipper")) return Results.Forbid();
+ await using var db=await source.Open();
+ var rows=await db.ExecuteScalarAsync<string>("select shipping_queue(@actor,@sampling)::text",new{actor=Actor(u),sampling});
+ return Results.Content(rows,"application/json");
+}).RequireAuthorization();
 app.MapWorkspace();
 app.Run();
 internal static class ProjectSql { public const string Value="SELECT p.id AS Id,p.name AS Name,c.name AS CustomerName,pt.name AS ProjectType,p.status AS Status,a.name AS Application,p.deadline::text AS Deadline,p.description AS Description FROM projects p LEFT JOIN customers c ON c.id=p.customer_id LEFT JOIN project_types pt ON pt.id=p.project_type_id LEFT JOIN applications a ON a.id=p.application_id"; }
