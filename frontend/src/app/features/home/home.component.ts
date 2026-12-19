@@ -1,12 +1,45 @@
-import { Component,inject,signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { NgFor, NgIf } from '@angular/common';
-import { AuthService } from '../../core/auth.service';
+import { Component, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink,ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { Project } from '../../core/models';
-@Component({standalone:true,imports:[RouterLink,NgFor,NgIf],template:`
-<div class="title-card"><div><div class="eyebrow">OVERVIEW</div><h1>Home</h1><p>Welcome back, {{auth.user()?.displayName}}. Here's your workspace.</p></div><a routerLink="/queue" class="btn outline">My queue →</a></div>
-<div class="stat-grid"><article class="stat" *ngFor="let stat of stats()"><div class="stat-icon">{{stat.icon}}</div><div class="stat-value">{{stat.value}}</div><div class="muted">{{stat.label}}</div></article></div>
-<section class="panel"><div class="panel-head"><h2>Modules</h2><span class="muted">Choose a workspace</span></div><div class="module-grid"><a *ngFor="let m of modules" [routerLink]="m.link" class="module"><span class="module-icon">{{m.icon}}</span><span><b>{{m.name}}</b><small>{{m.desc}}</small></span><span class="right">›</span></a></div></section>
-<div class="two-col"><section class="panel"><div class="panel-head"><h2>Recent projects</h2><a routerLink="/projects">View all</a></div><div class="table-wrap"><table><thead><tr><th>Project</th><th>Customer</th><th>Status</th></tr></thead><tbody><tr *ngFor="let p of recent().slice(0,5)"><td><a [routerLink]="['/projects',p.id]">{{p.name}}</a></td><td>{{p.customerName}}</td><td><span class="status" [class.open]="p.status==='Open'">{{p.status}}</span></td></tr><tr *ngIf="!recent().length"><td colspan="3" class="empty">No projects loaded yet.</td></tr></tbody></table></div></section><section class="panel"><div class="panel-head"><h2>Next actions</h2></div><div class="empty"><p>Keep work moving through your queue.</p><a routerLink="/queue" class="btn primary">Open my queue</a></div></section></div>`})
-export class HomeComponent {auth=inject(AuthService);private api=inject(ApiService);recent=signal<Project[]>([]);stats=()=>[{label:'Total projects',value:this.recent().length,icon:'▣'},{label:'Open projects',value:this.recent().filter(x=>x.status==='Open').length,icon:'◷'},{label:'New projects',value:this.recent().filter(x=>x.status==='New').length,icon:'✧'},{label:'Closed projects',value:this.recent().filter(x=>x.status==='Closed').length,icon:'✓'}];modules=[{name:'Messages',desc:'Team communication',icon:'✉',link:'/messages'},{name:'Project Manager',desc:'Track every project',icon:'▤',link:'/projects'},{name:'New Project',desc:'Create a client request',icon:'⊕',link:'/projects/new'},{name:'Dashboard',desc:'Insights and trends',icon:'▧',link:'/dashboard'},{name:'Collection',desc:'Browse finished formulas',icon:'◈',link:'/collection'},{name:'Evaluation',desc:'Review and submit',icon:'◇',link:'/queue'},{name:'Formula Manager',desc:'Develop new formulas',icon:'⚗',link:'/queue'},{name:'Sample Manager',desc:'Produce samples',icon:'▣',link:'/samples'},{name:'Application Manager',desc:'Manage applications',icon:'▦',link:'/application-manager'},{name:'Shipping Manager',desc:'Dispatch samples',icon:'⇧',link:'/shipping'},{name:'Customer Service',desc:'Track client results',icon:'◎',link:'/customer-service'},{name:'Inventory',desc:'Manage stock',icon:'▥',link:'/inventory'},{name:'Maintenance',desc:'Users and master data',icon:'⚙',link:'/maintenance'},{name:'Reports',desc:'Analysis and exports',icon:'▤',link:'/reports'}];constructor(){this.api.projects().subscribe({next:v=>this.recent.set(v),error:()=>{}});}}
+
+@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],template:`
+<div class="lead"><div><h1>{{title}}</h1><p>{{home?'Track your fragrance projects from brief to delivery.':'Find a project and open its workflow.'}}</p></div>
+<a *ngIf="auth.hasRole('Sales')" routerLink="/projects/new" class="btn primary">＋ New project</a></div>
+<div class="alert" *ngIf="failed">Projects could not be loaded. <button class="btn" (click)="load()">Retry</button></div>
+<div class="metrics" *ngIf="home">
+<button *ngFor="let tag of tags;index as i" (click)="filter=tag" [class.picked]="filter===tag" [attr.aria-pressed]="filter===tag">
+<span class="symbol"><svg width="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="icons[i]"/></svg></span>
+<span>{{i?tag:'Total'}} projects<strong>{{loading?'–':count(tag)}}</strong></span></button></div>
+<div [class.board]="home">
+<section class="panel project-list">
+<div class="panel-head"><h2>{{filter==='All'?'All':filter}} projects</h2>
+<select aria-label="Project status" [(ngModel)]="filter"><option *ngFor="let s of tags" [value]="s">{{s==='All'?'All statuses':s}}</option></select></div>
+<input *ngIf="!home" type="search" aria-label="Filter projects" placeholder="Filter by project, customer or ID" [(ngModel)]="query">
+<div class="table-wrap"><table><thead><tr><th>Project name</th><th>Customer</th><th>Type</th><th>Status</th><th></th></tr></thead><tbody>
+<tr *ngFor="let p of visible()"><td><a class="project-name" [routerLink]="['/projects',p.id]"><span class="tile">{{p.name.slice(0,1)}}</span><span>{{p.name}}<small>PRJ-{{p.id|number:'3.0-0'}}</small></span></a></td><td>{{p.customerName}}</td><td>{{p.projectType}}</td><td><span class="pill" [attr.data-status]="p.status">{{p.status}}</span></td><td><a [routerLink]="['/projects',p.id]" [attr.aria-label]="'Open '+p.name">›</a></td></tr>
+<tr *ngIf="!visible().length"><td colspan="5" class="empty">{{loading?'Loading projects…':failed?'Data unavailable':'No matching projects'}}</td></tr>
+</tbody></table></div>
+<a *ngIf="home" class="all-link" routerLink="/projects">View all projects →</a>
+</section>
+<div *ngIf="home"><section class="panel"><h2>Project mix</h2>
+<div class="ring" [style.background]="ring"><div><b>{{rows.length}}</b>Projects</div></div>
+<div *ngFor="let t of types;index as i" class="legend"><i [class.light]="i%2"></i>{{t}}<b>{{total(t)}}</b></div></section>
+<a routerLink="/queue" class="queue-card"><span>My queue</span><b>Review pending work →</b></a></div>
+</div>`})
+export class HomeComponent {
+ auth=inject(AuthService);api=inject(ApiService);route=inject(ActivatedRoute);
+ title=this.route.snapshot.data['title']||'Overview';home=this.title==='Overview'||this.title==='Dashboard';
+ rows:Project[]=[];loading=true;failed=false;query='';filter='All';tags=['All','New','Open','Closed'];
+ icons=['M2 5h8l2 3h10v12H2zM2 9h19','M12 3a9 9 0 1 0 .1 0M8 12h8M12 8v8','M12 3a9 9 0 1 0 .1 0M12 7v5l4 2','M12 3a9 9 0 1 0 .1 0M8 12l3 3 5-6'];
+ types=['Matching','Collection'];
+ constructor(){this.route.queryParamMap.subscribe(params=>this.query=params.get('q')||'');this.load()}
+ load(){this.failed=false;this.loading=true;this.api.projects().subscribe({next:v=>{this.rows=[...v].sort((a,b)=>b.id-a.id);this.loading=false},error:()=>{this.loading=false;this.failed=true}})}
+ total(t:string){return this.rows.filter(x=>x.projectType===t).length}
+ get ring(){return this.rows.length?'conic-gradient(#6554df '+100*this.total('Matching')/this.rows.length+'%,#c8c0ff 0)':'#ececf5'}
+ count(s:string){return this.rows.filter(p=>s==='All'||p.status===s).length}
+ visible(){return this.rows.filter(p=>(this.filter==='All'||this.filter===p.status)&&[p.name,p.customerName,p.id,'PRJ-'+String(p.id).padStart(3,'0')].join(' ').toLowerCase().includes(this.query.trim().toLowerCase())).slice(0,this.home?6:undefined)}
+}

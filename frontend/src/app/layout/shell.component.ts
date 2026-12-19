@@ -1,36 +1,45 @@
-import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { NgFor, NgIf } from '@angular/common';
-import { AuthService } from '../core/auth.service';
-@Component({standalone:true,imports:[RouterLink,RouterLinkActive,RouterOutlet,NgFor,NgIf],template:`
-<div class="app-layout">
- <aside class="sidebar">
-  <a class="brand" routerLink="/"><span class="brand-mark">✦</span> Creative <span class="brand-dot">●</span></a>
-  <div class="sidebar-caption">WORKFLOW</div>
-  <a routerLink="/" [routerLinkActiveOptions]="{exact:true}" routerLinkActive="active">⌂ <span>Home</span></a>
-  <a routerLink="/queue" routerLinkActive="active">☷ <span>My queue</span></a>
-  <a routerLink="/projects" routerLinkActive="active">▤ <span>Projects</span></a>
-  <a *ngIf="auth.hasRole('Sales')" routerLink="/projects/new" routerLinkActive="active">⊕ <span>New project</span></a>
-  <a routerLink="/collection" routerLinkActive="active">◈ <span>Collection</span></a>
-  <a routerLink="/customer-service" routerLinkActive="active">◎ <span>Customer Service</span></a>
-  <div class="sidebar-caption">OPERATIONS</div>
-  <a *ngIf="auth.hasRole('Evaluator')" routerLink="/queue" routerLinkActive="active">◇ <span>Evaluation</span></a>
-  <a *ngIf="auth.hasRole('Perfumer')" routerLink="/queue" routerLinkActive="active">⚗ <span>Formula Manager</span></a>
-  <a *ngIf="auth.hasRole('Shipper','Sampler')" routerLink="/samples" routerLinkActive="active">▣ <span>Samples & shipping</span></a>
-  <a routerLink="/shipping" routerLinkActive="active">⇧ <span>Shipping Manager</span></a>
-  <a routerLink="/application-manager" routerLinkActive="active">▦ <span>Application Manager</span></a>
-  <a routerLink="/inventory" routerLinkActive="active">▥ <span>Inventory</span></a>
-  <a routerLink="/dashboard" routerLinkActive="active">▧ <span>Dashboard</span></a>
-  <a routerLink="/reports" routerLinkActive="active">▤ <span>Reports</span></a>
-  <a *ngIf="auth.hasRole('Admin')" routerLink="/maintenance" routerLinkActive="active">⚙ <span>Maintenance</span></a>
-  <div class="sidebar-caption">COMMUNICATION</div>
-  <a routerLink="/messages" routerLinkActive="active">✉ <span>Messages</span></a>
-  <div class="sidebar-spacer"></div><div class="sidebar-foot">Internal office system · v0.1</div>
- </aside>
- <main class="main">
-  <header class="topbar"><div class="top-search">⌕ <input aria-label="Search projects" placeholder="Search projects, customers or formulas" disabled title="Global search pending API" /></div>
-   <div class="top-actions"><span class="date">Creative workspace</span><a routerLink="/messages" aria-label="Messages">♧</a><div class="avatar">{{ initials() }}</div><div class="user-meta"><b>{{auth.user()?.displayName}}</b><small>{{auth.user()?.roles?.join(', ')}}</small></div><button class="text-btn" (click)="logout()">Sign out</button></div>
-  </header><section class="content"><router-outlet /></section><footer>© 2026 Creative Platform · Internal use only</footer>
- </main>
-</div>`})
-export class ShellComponent {auth=inject(AuthService);private router=inject(Router);initials(){return (this.auth.user()?.displayName || 'U').split(' ').map(s=>s[0]).slice(0,2).join('').toUpperCase();} logout(){this.auth.logout();this.router.navigateByUrl('/login');}}
+import {Component,inject} from '@angular/core';
+import {Router,RouterLink,RouterLinkActive,RouterOutlet} from '@angular/router';
+import {CommonModule} from '@angular/common';
+import {AuthService} from '../core/auth.service';
+@Component({standalone:true,imports:[RouterLink,RouterLinkActive,RouterOutlet,CommonModule],template:`
+<div class="app-layout" (keydown.escape)="menu=false">
+<button class="shade" *ngIf="menu" (click)="menu=false" aria-label="Close menu"></button>
+<aside class="sidebar" [class.shown]="menu" (click)="menu=false">
+<a class="brand" routerLink="/"><svg viewBox="0 0 40 40" width="38" fill="none" stroke="white" stroke-width="1.6"><ellipse *ngFor="let a of angles" cx="20" cy="12" rx="5" ry="10" [attr.transform]="'rotate('+a+' 20 20)'"/></svg>Creative</a>
+<ng-container *ngFor="let group of groups">
+<div class="sidebar-caption">{{group.label}}</div>
+<ng-container *ngFor="let link of group.links">
+<a *ngIf="allowed(link.roles)" [routerLink]="link.url" routerLinkActive="active" [routerLinkActiveOptions]="{exact:link.url==='/'}">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path [attr.d]="link.icon"/></svg>{{link.title}}</a>
+</ng-container></ng-container>
+<div class="sidebar-spacer"></div>
+<button class="text-btn" (click)="auth.logout();router.navigateByUrl('/login')">Sign out</button>
+</aside>
+<main class="main"><header class="topbar">
+<button class="menu" (click)="menu=!menu" aria-label="Toggle menu">☰</button>
+<form class="searchbar" (submit)="$event.preventDefault(); search(q.value)">
+<svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+<input #q type="search" placeholder="Search projects or customers" aria-label="Search projects or customers"></form>
+<div class="top-actions"><span class="date">{{today|date:'EEE, d MMM y'}}</span><a routerLink="/messages" aria-label="Inbox"><svg width="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none"><path d="M5 17h14l-1-5q0-9-6-9t-6 9zM10 20q2 2 4 0"/></svg></a>
+<div class="avatar">{{initials}}</div><div class="user-meta"><b>{{auth.user()?.displayName}}</b><small>{{role}}</small></div></div>
+</header><section class="content"><router-outlet/></section></main></div>`})
+export class ShellComponent {
+ auth=inject(AuthService);router=inject(Router);menu=false;today=new Date();
+ angles=[0,45,90,135,180,225,270,315];
+ initials=this.auth.user()?.displayName.split(' ').map(x=>x[0]).slice(0,2).join('');
+ role=this.auth.user()?.roles.join(' · ');
+ search(q:string){this.router.navigate(['/projects'],{queryParams:{q:q.trim()}})}
+ allowed(roles:any){return !roles||this.auth.hasRole(...roles)}
+ groups:any[]=[
+ {label:'Workspace',links:[
+ {title:'Overview',url:'/',icon:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'},
+ {title:'My queue',url:'/queue',icon:'M3 6l2 2 4-5M12 6h9M3 16l2 2 4-5M12 16h9'},
+ {title:'Projects',url:'/projects',icon:'M2 6h8l2 3h10v11H2zM2 9h11'},
+ {title:'Messages',url:'/messages',icon:'M3 4h18v14H9l-6 4zM8 9h8M8 13h5'}]},
+ {label:'Studio',links:[
+ {title:'Collection',url:'/collection',roles:['Evaluator','Perfumer','Admin'],icon:'M4 4h5v16H4zM12 5l5-1 4 15-5 1z'},
+ {title:'Customer service',url:'/customer-service',roles:['Sales','Admin'],icon:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-7 8-7t8 7'},
+ {title:'Samples',url:'/samples',roles:['Sampler','Shipper'],icon:'M8 3h8M10 3v7L4 20h16l-6-10V3M8 14h8'},
+ {title:'Shipping',url:'/shipping',roles:['Shipper'],icon:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10'}]}];
+}
