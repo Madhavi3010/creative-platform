@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql -f db/migrations/009.sql -f db/migrations/010.sql -f db/migrations/011.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql -f db/migrations/009.sql -f db/migrations/010.sql -f db/migrations/011.sql -f db/migrations/012.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```

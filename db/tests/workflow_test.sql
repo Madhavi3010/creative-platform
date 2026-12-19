@@ -70,6 +70,10 @@ begin
  exception when raise_exception then null; end;
  perform advance(p,a,'result',jsonb_build_object('id',s,'result','Won','selling',90,'feedback','Approved'));
  if not exists(select from submissions where id=s and selling=90 and feedback='Approved' and quote<>selling) then raise exception 'Feedback not persisted'; end if;
+ begin
+  perform advance(p,a,'close','{"outcome":"Loss"}');
+  raise exception 'Loss accepted with only won items' using errcode='XX000';
+ exception when raise_exception then null; end;
  perform advance(p,a,'close','{"outcome":"Win"}');
  if not exists(select from projects where id=p and status='Closed') then raise exception 'Closure failed'; end if;
  end loop;

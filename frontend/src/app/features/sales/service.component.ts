@@ -53,10 +53,20 @@ export class ServiceComponent{
    },error:e=>{this.error=e.error?.error||'Could not save project details.';this.busy=false}
   })
  }
- matches(r:any){return this.status==='All'||r.status===this.status||(this.status==='Submitted'&&r.submitted)||(this.status==='Cancelled'&&r.outcome==='Abandoned')}
- get ready(){return this.work.items?.length>0&&this.work.items.every((r:any)=>r.item.shipping==='Shipped'&&['Won','Lost'].includes(r.item.result))}
+ matches(r:any){return this.status==='All'||r.status===this.status||(this.status==='Submitted'&&r.submitted&&r.status==='Open')||(this.status==='Cancelled'&&r.outcome==='Abandoned')}
+ countResult(value:string){return (this.work?.items||[]).filter((r:any)=>r.item.result===value).length}
+ get canClose(){
+  return this.w.auth.hasRole('Sales')&&this.p.status!=='Closed'&&(this.outcome==='Abandoned'||
+    (this.ready&&((this.outcome==='Win'&&this.countResult('Won')>0)||(this.outcome==='Loss'&&this.countResult('Lost')>0))));
+ }
+ difference(x:any){
+  if(x?.selling==null||x.quote==null)return 'Awaiting selling price';
+  const cents=Math.round(x.selling*100)-Math.round(x.quote*100);
+  return cents===0?'Matches quote':(Math.abs(cents)/100).toFixed(2)+(cents>0?' above quote':' below quote');
+ }
+ get ready(){return this.work.items?.length>0&&this.work.items.every((r:any)=>r.item.status==='Submitted'&&r.item.shipping==='Shipped'&&['Won','Lost'].includes(r.item.result))}
  code(r:any){return String(r.id).padStart(6,'0')}
- values(r:any){return [this.code(r),r.name,r.created?formatDate(r.created,'dd/MM/yyyy','en-US'):r.brief_date,r.status,r.division,r.short_name,r.customer,r.creators].map(x=>String(x||''))}
+ values(r:any){return [this.code(r),r.name,r.created?formatDate(r.created,'dd/MM/yyyy','en-US'):r.brief_date,r.status==='Open'&&r.submitted?'Submitted':r.status,r.division,r.short_name,r.customer,r.creators].map(x=>String(x||''))}
  visible(){return this.rows.filter(r=>(!this.division||this.division===r.division)&&this.matches(r)&&this.values(r)[this.cols.indexOf(this.by)].toLowerCase().includes(this.q.trim().toLowerCase()))}
  reset(){this.choice=this.visible()[0]}
  export(){excel('Project Lookup',[this.cols,...this.visible().map(x=>this.values(x))])}
@@ -64,7 +74,7 @@ export class ServiceComponent{
  if(!r||this.busy||this.editing)return;
  this.error='';this.busy=true;
  this.http.get<any>('/api/projects/'+r.id+'/work').subscribe({next:x=>{
- this.p=r;this.work=x;this.loadSheet();r.status=x.status;r.outcome=x.outcome;this.lookup=false;this.busy=false;
+ this.p=r;this.work=x;this.outcome='';if(x.status==='Closed'){this.status='Closed';this.choice=r;}this.loadSheet();r.status=x.status;r.outcome=x.outcome;this.lookup=false;this.busy=false;
  this.draft=null;this.selected=x.items?.find((a:any)=>a.item.id===this.selected?.item.id)||x.items?.find((a:any)=>a.item.shipping==='Shipped')||x.items?.[0];
  if(!refresh){this.message='';this.tab=x.items?.some((a:any)=>a.item.status==='Submitted')?'Submissions':'Project';this.sub='Details';this.outcome='';this.history=false}
  },error:()=>{this.busy=false;this.error='Cannot open this project.'}})
@@ -145,7 +155,7 @@ export class ServiceComponent{
   return d.recommended_dosage<0||d.recommended_dosage>100
  }
  save(op:string,popup?:HTMLDialogElement){
-  if(this.editing||this.busy||op==='close'&&!confirm('Close project permanently?'))return;
+  if(this.editing||this.busy||op==='close'&&(!this.canClose||!confirm('Close '+this.p.name+' as '+this.outcome+'? This will lock feedback.')))return;
   this.busy=true;this.error='';
   this.http.post('/api/projects/'+this.p.id+'/work/'+op,popup?this.draft:{outcome:this.outcome}).subscribe({
    next:()=>{popup?.close();this.busy=false;this.message=op==='result'?'Feedback saved.':op==='sales-sample'?'Sample requested.':op==='close'?'Project closed.':'Submission updated.';this.open(this.p,true)},

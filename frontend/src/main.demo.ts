@@ -149,8 +149,14 @@ const demo:HttpInterceptorFn=req=>{
  case 'dispatch':if(session.user.username!=='shipper'||!w.team?.some((a:any)=>a.role==='Shipper'&&+a.user_id===5)||r.sample?.status!=='Closed'||r.shipment||!d.docket?.trim()||!d.courier?.trim()||!d.date)return throwError(()=>new Error('Invalid shipment'));r.shipment={...d,dispatch_date:d.date,status:'Closed'};r.item.shipping='Shipped';break;
  case 'sales-sample':r.requests.unshift({id:1,quantity:d.quantity,unit:d.unit,notes:d.notes,sort_by:d.sortBy,direction:d.direction,print_code:d.printCode,print_name:d.printName,print_project:d.printProject});break;
  case 'service-details':Object.assign(r.item,d);break;
- case 'result':r.responses.unshift({...d,created_at:new Date()});Object.assign(r.item,{result:d.result,selling:d.selling,feedback:d.feedback});break;
- case 'close':p.outcome=d.outcome;p.status=w.status='Closed';w.outcome=d.outcome;
+ case 'result':
+ if(session.user.username!=='rakesh'||p.status!=='Open'||r.item.shipping!=='Shipped'||r.item.status!=='Submitted'||d.selling<0||(d.result==='Won'&&!(d.selling>0)))return throwError(()=>({error:{error:'Check the shipped item and selling price.'}}));
+ r.responses.unshift({...d,created_at:new Date()});Object.assign(r.item,{result:d.result,selling:d.selling,feedback:d.feedback});break;
+ case 'close':
+ if(session.user.username!=='rakesh'||p.status==='Closed'||(d.outcome!=='Abandoned'&&
+ (!w.items.every((x:any)=>x.item.status==='Submitted'&&x.item.shipping==='Shipped'&&['Won','Lost'].includes(x.item.result))||
+ !w.items.some((x:any)=>x.item.result===(d.outcome==='Win'?'Won':'Lost')))))return throwError(()=>({error:{error:'Review shipping, item results and project outcome.'}}));
+ p.outcome=d.outcome;p.status=w.status='Closed';w.outcome=d.outcome;
  }
  w.events.unshift({event_type:op||part,actor_user_id:+session.user.id,created_at:new Date()});return ok(w);
 };

@@ -20,7 +20,7 @@
 <td *ngFor="let v of values(r)">{{v||'—'}}</td></tr></tbody></table><p *ngIf="!visible().length" class="empty">No matching projects</p></div></section>
 <ng-container *ngIf="p && !lookup">
 <section class="panel"><div class="panel-head"><h2>{{code(p)}} · {{p.name}}</h2><span>{{p.customer}}</span></div>
-<div class="fields"><label>Project Status<p>{{p.status}}</p></label><label>Country<p>{{p.country||'—'}}</p></label><label>Dosage<p>{{p.dosage}}%</p></label><label>Application<p>{{p.application}}</p></label><label>Client Deadline<p [class.alert]="overdue(p.client_date)">{{(p.client_date|date:'dd/MM/yyyy')||'—'}}</p></label><label>Internal Deadline<p [class.alert]="overdue(p.internal_date)">{{(p.internal_date|date:'dd/MM/yyyy')||'—'}}</p></label></div>
+<div class="fields"><label>Project Status<p>{{p.status}}<span *ngIf="p.submitted&&p.status==='Open'"> · Submitted</span></p></label><label>Country<p>{{p.country||'—'}}</p></label><label>Dosage<p>{{p.dosage}}%</p></label><label>Application<p>{{p.application}}</p></label><label>Client Deadline<p [class.alert]="overdue(p.client_date)">{{(p.client_date|date:'dd/MM/yyyy')||'—'}}</p></label><label>Internal Deadline<p [class.alert]="overdue(p.internal_date)">{{(p.internal_date|date:'dd/MM/yyyy')||'—'}}</p></label></div>
 <p *ngIf="work.outcome">Project close status · {{work.outcome}}</p></section>
 <section class="panel" *ngIf="history"><h2>History</h2><p *ngFor="let e of work.events">{{e.created_at|date:'medium'}} · {{e.event_type}}</p></section>
 <div class="actions tabs main-tabs" role="group" aria-label="Customer Service"><button *ngFor="let key of ['Project','Submissions','Feedback']" class="btn" [disabled]="!!editing||busy||dirty" [class.outline]="tab!==key" [attr.aria-pressed]="tab===key" [title]="key" (click)="tab=key;history=false;message=error=''">{{key}}</button></div>
@@ -96,14 +96,21 @@
 </ng-container></ng-container>
 <ng-template #locked><span [class.pill]="['Requested','Received','Shipped','Won','Lost','Rework','Pending'].includes(value)">{{value}}</span></ng-template>
 </td></tr></tbody></table></div>
+<div class="review" *ngIf="isFeedback && selected">
+<div><small>Selected submission</small><b>{{selected.item.name}}</b></div>
+<div><small>Quote price</small><b>{{selected.item.quote|number:'1.2-2'}}</b></div>
+<div><small>Selling price</small><b>{{((editing||selected.item).selling|number:'1.2-2')??'—'}}</b></div>
+<div><small>Price comparison</small><b>{{difference(editing||selected.item)}}</b></div>
+<div><small>Saved results</small><b>{{countResult('Won')}} won · {{countResult('Lost')}} lost · {{work.items.length-countResult('Won')-countResult('Lost')}} unresolved</b></div>
+</div>
 <p *ngIf="isFeedback&&selected?.item.shipping!=='Shipped'" class="muted">Feedback is available after shipping.</p>
 <details *ngIf="selected?.requests?.length&&!isFeedback"><summary>Sample requests ({{selected.requests.length}})</summary>
 <div class="fields" *ngFor="let req of selected.requests"><span>#{{req.id}} · {{req.quantity}} {{req.unit}} · {{req.received_at?'Acknowledged':'Pending'}}</span><span>{{req.notes}}</span><span>{{req.sort_by}} · {{req.direction}}</span></div></details>
 <details *ngIf="selected?.responses?.length&&isFeedback"><summary>Feedback history</summary>
 <p *ngFor="let entry of selected.responses">{{entry.created_at|date:'medium'}} · {{entry.result}} · {{entry.selling??'—'}} · {{entry.feedback}}</p></details>
 </ng-container>
-<div class="fields" *ngIf="isFeedback && p.status!=='Closed'"><label>Project Close Status<select [(ngModel)]="outcome"><option value="">Select outcome</option><option [disabled]="!ready">Win</option><option [disabled]="!ready">Loss</option><option>Abandoned</option></select></label>
-<button class="btn primary" [disabled]="busy||editing||!outcome||(outcome!=='Abandoned'&&!ready)" (click)="save('close')">Close Project</button></div>
+<div class="fields" *ngIf="isFeedback && p.status!=='Closed' && w.auth.hasRole('Sales')"><label>Project Close Status<select [(ngModel)]="outcome"><option value="">Select outcome</option><option [disabled]="!ready||!countResult('Won')">Win</option><option [disabled]="!ready||!countResult('Lost')">Loss</option><option>Abandoned</option></select></label>
+<button class="btn primary" [disabled]="busy||editing||!canClose" (click)="save('close')">Close Project</button></div>
 <p *ngIf="isFeedback&&!ready&&p.status!=='Closed'" class="muted">Win and Loss are available after all items have shipped and have a Won or Lost result.</p>
 </section>
 <dialog #popup aria-labelledby="actionTitle" (cancel)="busy && $event.preventDefault()" (close)="draft=null">
@@ -132,7 +139,7 @@
 <div class="fields"><label>Quote Price<input readonly [value]="draft.quote"></label>
 <label>Selling Price<input type="number" min="0" step="0.01" placeholder="Enter actual price" [(ngModel)]="draft.selling"></label>
 <label>Item Status<select [(ngModel)]="draft.result"><option>Pending</option><option>Won</option><option>Rework</option><option>Lost</option></select></label></div>
-<label>Client feedback<textarea rows="4" [(ngModel)]="draft.feedback"></textarea></label>
+<p aria-live="polite">{{difference(draft)}}</p><label>Client feedback<textarea rows="4" [(ngModel)]="draft.feedback"></textarea></label>
 <p *ngIf="draft.result==='Won' && !(draft.selling>0)">Enter the selling price for a won item.</p>
 </ng-container>
 <div class="actions"><button class="btn outline" [disabled]="busy" (click)="popup.close()">Cancel</button>

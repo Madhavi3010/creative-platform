@@ -35,3 +35,5 @@ fieldset label{margin-bottom:8px}
 .main-tabs .btn[aria-pressed=true]{border-color:#5944ce;color:#503ac2;background:#ebe8ff;border-radius:8px 8px 0 0}
 .project-tabs .btn{padding:7px 11px;font-size:12px}
 @media(max-width:540px){.main-tabs .btn{padding:11px 6px;font-size:12px}}
+.review{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:16px;background:#7967de0d;border:1px solid #7967de35;border-radius:12px;margin:18px 0;padding:17px}
+.review b{display:block;margin-top:6px;font-size:13px;overflow-wrap:anywhere}
