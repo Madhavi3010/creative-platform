@@ -29,3 +29,9 @@ fieldset label{margin-bottom:8px}
 .sheet input:read-only:not([type=date]),.sheet select:disabled,.sheet:disabled input,.sheet:disabled textarea{background:#f3f4f9;color:#505670}
 .sheet h3{font-size:15px;margin:24px 0 0;padding-top:17px;border-top:1px solid #e5e7f1}
 .sheet-actions{position:sticky;bottom:0;padding:12px 0;background:white;border-top:1px solid #e9eaf4;color:#5342b7}
+
+.main-tabs{border-bottom:1px solid #dcdfea;gap:8px;justify-content:flex-start}
+.main-tabs .btn{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:#58617a;padding:14px 16px;font-size:14px}
+.main-tabs .btn[aria-pressed=true]{border-color:#5944ce;color:#503ac2;background:#ebe8ff;border-radius:8px 8px 0 0}
+.project-tabs .btn{padding:7px 11px;font-size:12px}
+@media(max-width:540px){.main-tabs .btn{padding:11px 6px;font-size:12px}}
