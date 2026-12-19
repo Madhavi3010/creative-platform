@@ -12,7 +12,7 @@ export class EvaluationComponent {
  url='/api/projects/'+this.id;
  p:any; w:any; queue:any[]=[]; rows:any[]=[]; filters:any={}; selected=new Set<number>();
  tab='Project'; sub='Details'; lookup=false; history=false; dirty=false; busy=false;
- error=''; message=''; query=''; status='New'; division=''; divisions:string[]=[]; field='name'; showAllergens=false;
+ error=''; message=''; query=''; status=''; division=''; divisions:string[]=[]; field='name'; showAllergens=false;
  tabs=['Project','Evaluation','Submissions','Post Submissions'];
  columns=['name','code','final_code','type','price','creator','olfactory','application','book','currency'];
  labels=['Formula name','Formula code','Final code','Formula type','Selling price','Creator','Olfactory','Application','Cost book','Currency'];
