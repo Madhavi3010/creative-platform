@@ -115,8 +115,40 @@ app.MapGet("/api/queue",async (Db source,ClaimsPrincipal caller)=>{
 static long Actor(ClaimsPrincipal u)=>long.Parse(u.FindFirstValue(ClaimTypes.NameIdentifier)!);
 app.MapGet("/api/messages",async(Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
- return Results.Ok(await db.QueryAsync("select id,subject,body,read_at,created_at from messages where user_id=@actor order by id desc limit 100",new{actor=Actor(u)}));
+ return Results.Ok(await db.QueryAsync("""
+ select m.id,m.subject,m.body,m.read_at,m.created_at,coalesce(u.display_name,'System') as sender,
+ case when e.event_type in ('dispatch','request') then 'Shipping Request'
+      when e.event_type='make' then 'Sample Request' else 'Project Info' end as kind,
+ p.id as project_id,c.name as customer,p.request_data->>'Deadline' as deadline,
+ p.request_data->>'Request Sample Type' as sample_type,p.request_data->>'Sample Notes' as sample_notes
+ from messages m left join projects p on p.id=substring(m.body from '^Project #([0-9]{1,18}) ')::bigint
+ left join customers c on c.id=p.customer_id
+ left join lateral (select actor_user_id,event_type from project_events
+ where project_id=p.id and created_at=m.created_at and event_type=split_part(m.body,' • ',2)
+ order by id desc limit 1) e on true
+ left join users u on u.id=e.actor_user_id
+ where m.user_id=@actor and not m.archived order by m.id desc
+ """,new{actor=Actor(u)}));
 }).RequireAuthorization();
+app.MapPost("/api/messages/batch",async(long[] ids,bool archive,Db source,ClaimsPrincipal u)=>{
+ await using var db=await source.Open();
+ await db.ExecuteAsync(archive?"update messages set archived=true where user_id=@actor and id=any(@ids)":
+ "update messages set read_at=coalesce(read_at,now()) where user_id=@actor and id=any(@ids)",new{ids,actor=Actor(u)});
+ return Results.NoContent();
+}).RequireAuthorization();
+app.MapGet("/api/service-projects",async(Db source)=>{
+ await using var db=await source.Open();
+ return Results.Ok(await db.QueryAsync("""
+ select p.id,p.name,p.status,p.outcome,p.dosage,p.deadline::text as internal_date,
+ p.request_data->>'Deadline' as client_date,p.request_data->>'End Use Country' as country,
+ p.request_data->>'Division' as division,p.request_data->>'Date of Brief' as brief_date,
+ (select min(created_at) from project_events where project_id=p.id and event_type='ProjectCreated') as created,
+ c.name as customer,c.profile->>'short' as short_name,a.name as application,
+ (select string_agg(u.display_name,', ') from project_resources r join users u on u.id=r.user_id where r.project_id=p.id and r.role='Perfumer') as creators,
+ exists(select from submissions where project_id=p.id and status='Submitted') as submitted
+ from projects p join customers c on c.id=p.customer_id join applications a on a.id=p.application_id order by p.id desc
+ """));
+}).RequireAuthorization(p=>p.RequireRole("Sales","Admin"));
 app.MapGet("/api/lookups",async(Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
  return Results.Content(await db.ExecuteScalarAsync<string>("""
@@ -138,7 +170,7 @@ projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
  'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,
  case when @technical then (select json_agg(i) from formula_items i where i.formula_id=h.id) end as items
  from formulas h where project_id=p.id or (not t.requires_perfumer and project_id is null and status='Finalized')) f),
- 'items',(select json_agg(json_build_object('item',s,'sample',a,'shipment',b)) from submissions s left join sample_requests a on a.submission_id=s.id left join shipments b on b.submission_id=s.id where s.project_id=p.id),
+ 'items',(select json_agg(json_build_object('item',s,'code',(select final_code from formulas where id=s.formula_id),'sample',a,'shipment',b)) from submissions s left join sample_requests a on a.submission_id=s.id left join shipments b on b.submission_id=s.id where s.project_id=p.id),
  'events',(select json_agg(e order by e.id desc) from project_events e where project_id=p.id))::text
  from projects p join project_types t on t.id=p.project_type_id where p.id=@id and (@wide or exists(select from project_resources where project_id=p.id and user_id=@actor))
  """,new{id,actor=Actor(u),wide=u.IsInRole("Admin")||u.IsInRole("Sales")||u.IsInRole("Sampler"),technical=u.IsInRole("Perfumer")||u.IsInRole("Evaluator")});
@@ -146,7 +178,17 @@ projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
 });
 projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json.JsonElement data,Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
- await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",new{id,actor=Actor(u),op,payload=data.GetRawText()});
+ await using var tx=await db.BeginTransactionAsync();
+ var workArgs=new{id,actor=Actor(u),op,payload=data.GetRawText()};
+ await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",workArgs,tx);
+ if(op=="result" && data.TryGetProperty("selling",out _)){
+   await db.ExecuteAsync("""
+    update submissions set selling=(cast(@payload as jsonb)->>'selling')::numeric,
+    feedback=cast(@payload as jsonb)->>'feedback'
+    where project_id=@id and id=(cast(@payload as jsonb)->>'id')::bigint
+    """,workArgs,tx);
+ }
+ await tx.CommitAsync();
  return Results.NoContent();
 });
 app.MapWorkspace();

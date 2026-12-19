@@ -1,4 +1,4 @@
-import {strToU8,zipSync} from 'fflate';
+import {excel} from '../../core/export';
 import {Component,inject} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
@@ -24,18 +24,6 @@ export class CustomersComponent {
  save(){this.busy=true;this.http.post<any>(this.url,this.c).subscribe({next:x=>{this.busy=false;this.msg='Customer saved.';this.q='';this.load(x.id)},error:()=>{this.busy=false;this.msg='Save failed. Check customer name and edit access.'}})}
  remove(){if(confirm('Delete '+this.c.name+'? A linked customer will be deactivated.'))this.http.delete<any>(this.url+'/'+this.c.id).subscribe({next:x=>{this.msg=x.linked?'Customer deactivated.':'Customer deleted.';this.load()},error:()=>this.msg='Unable to delete customer.'})}
  export(){
-  const xml=(s:string)=>strToU8('<?xml version="1.0" encoding="UTF-8"?>'+s);
-  const rows=[this.cols,...this.visible().map(x=>this.values(x))].map(r=>'<row>'+r.map(s=>'<c t="inlineStr"><is><t>'+s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</t></is></c>').join('')+'</row>').join('');
-  const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
-  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
-  const link=(type:string,target:string)=>xml('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+target+'"/></Relationships>');
-  const bytes=zipSync({
-   '[Content_Types].xml':xml('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'),
-   '_rels/.rels':link('officeDocument','xl/workbook.xml'),
-   'xl/workbook.xml':xml('<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Customers" sheetId="1" r:id="rId1"/></sheets></workbook>'),
-   'xl/_rels/workbook.xml.rels':link('worksheet','worksheets/sheet1.xml'),
-   'xl/worksheets/sheet1.xml':xml('<worksheet xmlns="'+ns+'"><cols><col min="1" max="6" width="25" customWidth="1"/></cols><sheetData>'+rows+'</sheetData></worksheet>')
-  });
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));a.download='Customers.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  excel('Customers',[this.cols,...this.visible().map(x=>this.values(x))]);
  }
 }

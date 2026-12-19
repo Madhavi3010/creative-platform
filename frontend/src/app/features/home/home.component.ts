@@ -30,7 +30,7 @@ import { Project } from '../../core/models';
 <div *ngIf="home"><section class="panel"><h2>Project mix</h2>
 <div class="ring" [style.background]="ring"><div><b>{{rows.length}}</b>Projects</div></div>
 <div *ngFor="let t of types;index as i" class="legend"><i [class.light]="i%2"></i>{{t}}<b>{{total(t)}}</b></div></section>
-<a routerLink="/queue" class="queue-card"><span>My queue</span><b>Review pending work →</b></a></div>
+<a [routerLink]="auth.hasRole('Sales')?'/projects':'/queue'" class="queue-card"><span>{{auth.hasRole('Sales')?'Project Manager':'My queue'}}</span><b>Review pending work →</b></a></div>
 </div>`})
 export class HomeComponent {
  w=inject(Workspace);auth=inject(AuthService);api=inject(ApiService);route=inject(ActivatedRoute);

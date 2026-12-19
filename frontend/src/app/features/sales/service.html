@@ -1,0 +1,37 @@
+<div class="lead"><h1>Customer Service</h1>
+<div class="actions"><button class="btn outline" (click)="lookup=true;reset()">Project Lookup</button>
+<button *ngIf="p" class="btn outline" (click)="history=!history;lookup=false">History</button>
+<a *ngIf="p" class="btn outline" [routerLink]="['/projects',p.id]">Project details</a></div></div>
+<p *ngIf="error" class="alert">{{error}}</p>
+<section class="panel" *ngIf="lookup"><div class="panel-head"><h2>Project Lookup</h2>
+<div class="actions"><button class="btn outline" (click)="export()">Excel Export</button>
+<button class="btn primary" [disabled]="!choice||busy" (click)="open(choice)">Open project</button></div></div>
+<div class="fields">
+<label>Filter By<select [(ngModel)]="by" (change)="reset()"><option *ngFor="let c of cols">{{c}}</option></select></label>
+<label>{{by}}<input type="search" [(ngModel)]="q" (input)="reset()" (keyup.enter)="open(visible()[0])"></label>
+<label>Status<select [(ngModel)]="status" (change)="reset()"><option *ngFor="let s of ['All','New','Open','Submitted','Closed','Cancelled']">{{s}}</option></select></label>
+<label>Division<select [(ngModel)]="division" (change)="reset()"><option value="">All</option><option *ngFor="let d of divisions">{{d}}</option></select></label></div>
+<div class="table-wrap records"><table><thead><tr><th *ngFor="let col of cols">{{col}}</th></tr></thead><tbody>
+<tr tabindex="0" *ngFor="let r of visible()" (click)="choice=r" (dblclick)="open(r)" (keydown.enter)="open(r)" [class.chosen]="choice===r">
+<td *ngFor="let v of values(r)">{{v||'—'}}</td></tr></tbody></table><p *ngIf="!visible().length" class="empty">No matching projects</p></div></section>
+<ng-container *ngIf="p && !lookup">
+<section class="panel"><div class="panel-head"><h2>{{code(p)}} · {{p.name}}</h2><span>{{p.customer}}</span></div>
+<div class="fields"><label>Project Status<p>{{stage(p)}}</p></label><label>Country<p>{{p.country||'—'}}</p></label><label>Dosage<p>{{p.dosage}}%</p></label><label>Application<p>{{p.application}}</p></label><label>Client Deadline<p>{{p.client_date||'—'}}</p></label><label>Internal Deadline<p>{{p.internal_date||'—'}}</p></label></div>
+<p *ngIf="work.outcome">Project close status · {{work.outcome}}</p></section>
+<section class="panel" *ngIf="history"><h2>History</h2><p *ngFor="let e of work.events">{{e.created_at|date:'medium'}} · {{e.event_type}}</p></section>
+<div class="actions tabs"><button *ngFor="let key of ['Project','Submissions','Feedback']" class="btn" [class.outline]="tab!==key" (click)="tab=key">{{key}}</button></div>
+<section class="panel" *ngIf="tab==='Project'">
+<div class="actions tabs"><button *ngFor="let key of ['Details','Attachments','Submissions','Notes']" class="btn" [class.outline]="sub!==key" (click)="sub=key">{{key}}</button></div>
+<div *ngIf="sub==='Details'"><p>Division · {{p.division||'—'}}</p><p>Creators · {{p.creators||'—'}}</p><div class="fields"><label *ngFor="let x of work.details|keyvalue">{{x.key}}<p>{{x.value}}</p></label></div></div>
+<p *ngIf="sub==='Attachments'">{{work.details?.files?.join(', ')||'No attachments'}}</p>
+<div *ngIf="sub==='Notes'"><p *ngFor="let k of ['Client Sample Notes','Sample Notes','Stability Notes']">{{k}} · {{work.details?.[k]||'—'}}</p></div></section>
+<section class="panel table-wrap" *ngIf="tab!=='Project'||sub==='Submissions'">
+<p *ngIf="!work.items?.length">No submissions yet.</p>
+<table *ngIf="work.items?.length"><thead><tr><th>Submission Code</th><th>Submission Name</th><th>Final Code</th><th>Quote Price</th><th>Selling Price</th><th>Recommended Dosage</th><th>Shipping Status</th><th>Item Status</th><th>Client Feedback - Last</th><th></th></tr></thead>
+<tbody><tr *ngFor="let r of work.items"><td>{{r.item.id}}</td><td>{{r.item.name}}</td><td>{{r.code||'—'}}</td><td>{{r.item.quote}}</td>
+<td><input aria-label="Selling Price" type="number" min="0" [(ngModel)]="r.item.selling" [disabled]="tab!=='Feedback'||p.status!=='Open'||r.item.shipping!=='Shipped'"></td><td>{{p.dosage}}%</td><td>{{r.item.shipping}}</td>
+<td><select aria-label="Item Status" [(ngModel)]="r.item.result" [disabled]="tab!=='Feedback'||p.status!=='Open'||r.item.shipping!=='Shipped'"><option>Pending</option><option>Won</option><option>Lost</option></select></td>
+<td><input aria-label="Client Feedback" [(ngModel)]="r.item.feedback" [disabled]="tab!=='Feedback'||p.status!=='Open'||r.item.shipping!=='Shipped'"></td>
+<td><button class="btn" *ngIf="tab==='Feedback'&&p.status==='Open'&&r.item.shipping==='Shipped'" [disabled]="busy||r.item.result==='Pending'||r.item.selling==null||r.item.selling<0" (click)="save('result',r.item)">Save</button></td></tr></tbody></table>
+<div class="fields" *ngIf="tab==='Feedback'&&p.status!=='Closed'"><label>Project Close Status<select [(ngModel)]="outcome"><option *ngIf="p.status==='Open'">Win</option><option *ngIf="p.status==='Open'">Loss</option><option>Abandoned</option></select></label><button class="btn primary" [disabled]="busy||!outcome" (click)="save('close')">Close Project</button></div></section>
+</ng-container>

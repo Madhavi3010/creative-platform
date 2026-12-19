@@ -19,7 +19,7 @@ public static class Workspace
             return Json(await db.ExecuteScalarAsync<string>("""
               select json_build_object('prefs',preferences,
                'permissions',(select json_agg(permission) from function_access where user_id=@id),
-               'unread',(select count(*) from messages where user_id=@id and read_at is null),
+               'unread',(select count(*) from messages where user_id=@id and not archived and read_at is null),
                'pending',(select count(*) from projects where status in ('New','Open')))::text
               from users where id=@id
               """,new{id=Id(u)}));

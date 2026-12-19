@@ -82,3 +82,28 @@ fieldset{border:0;min-width:0;padding:0;margin:0}.tabs{justify-content:flex-star
 [data-highlight=Violet] .project-name{color:#5944ce}
 [data-highlight=Blue] .project-name{color:#1d57b3}
 [data-highlight=Green] .project-name{color:#107052}
+.sales-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:19px}
+.sales-grid a{grid-column:span 2;background:white;padding:25px 26px;border-radius:18px;border:1px solid #e1e4ef;color:#26263f;box-shadow:0 4px 12px #29213c04;transition:transform .18s,border-color .18s}
+.sales-grid a:nth-child(n+4){grid-column:span 3}
+.sales-grid a:hover,.sales-grid a:focus-visible{border-color:#9c8bea;transform:translateY(-3px)}
+.sales-grid a div{display:flex;justify-content:space-between;align-items:start;margin-bottom:25px}
+.sales-grid svg{color:#6149cd;background:#efebff;width:50px;padding:12px;border-radius:15px}
+.sales-grid a:nth-child(2) svg{background:#e5f2ff;color:#2065ad}
+.sales-grid a:nth-child(4) svg{background:#def6ee;color:#127960}
+.sales-grid a:nth-child(5) svg{background:#fff1dd;color:#986011}
+.sales-grid strong{padding:6px 11px;background:#f3f4fa;color:#464569;border-radius:22px;font-size:12px}
+.sales-grid a:nth-child(3){background:linear-gradient(130deg,#533acc,#7460e6);color:white}
+.sales-grid a:nth-child(3) p{color:#f0ebff}
+.sales-grid h2{font-size:19px;letter-spacing:-.4px}
+.sales-grid span{float:right;font-weight:400}
+.sales-grid p{color:#606981;margin-bottom:0;font-size:13px;line-height:1.6}
+.mail-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(265px,1fr);gap:16px;align-items:start}
+.mail-table{max-height:55vh;padding:0 10px}
+.mail-table th{position:sticky;top:0}
+.mail-table td,.records td,.records th{white-space:nowrap}
+.mail-table tr,.records tr{cursor:pointer}
+.mail-table tr.chosen td{background:#efebff;color:#4435a7}
+.mail-table b{color:#634edb;font-size:9px}
+.table-wrap td input[type=number],.table-wrap td input[aria-label="Client Feedback"],.table-wrap td select{min-width:110px}
+@media(max-width:1090px){.mail-layout{grid-template-columns:1fr}.sales-grid a{padding:20px;grid-column:span 3}}
+@media(max-width:650px){.sales-grid{display:flex;flex-direction:column;gap:12px}.sales-grid a div{margin-bottom:10px}.sales-grid svg{width:39px;padding:8px}.sales-grid a{padding:17px 20px}}

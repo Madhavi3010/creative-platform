@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
@@ -33,8 +33,12 @@ Run the rollback test only against a seeded development database. It covers both
 
 ## Workspace update
 
-Existing installations with 001 and 002 already applied should back up first and apply only 003.sql as creative_owner. Rebuild the API and run npm install in frontend. Bootstrap the first Admin via db/setup/user.sql. Administrators can then use Maintenance → User to create accounts. There is no public registration.
+Existing installations with 001 and 002 already applied should back up first and apply 003.sql and 004.sql as creative_owner. Rebuild the API and run npm install in frontend. Bootstrap the first Admin via db/setup/user.sql. Administrators can then use Maintenance → User to create accounts. There is no public registration.
 
 User Security and Function Security share a per-user customer permission editor. Admin has full access. Grant Customer plus the relevant Edit, Delete and Export actions. Excel export controls the UI action; users with customer read access already receive the data. Sales can still select active customer details on requests. Customer locations and contacts are saved in the customer profile. Legacy contacts are copied once during migration. Customer deletions retain linked records as inactive.
 
 Notes are visible to every signed-in user. Favourites are personal. Pending counts include New and Open projects. Order amounts use minimum target price without unit conversion. Attachments currently store only filenames. Planned masters are disabled. Window position and raw material filter preferences are stored for future screens.
+
+## Sales workspace
+
+On an existing installation through migration 003, apply db/migrations/004.sql once as creative_owner before upgrading the API. Single-role Sales accounts open the five-module home. Multi-role users retain the combined dashboard. Pending counts cover all New and Open projects. Customer Service groups submitted open projects under Submitted and abandoned projects under Cancelled. This does not change the stored project status. The inbox uses per-user read and archive flags. Existing workflow events supply sender information when a matching event exists. Other messages display System. The standalone review file contains synthetic records and separate demo authentication. Never use those credentials for production.
