@@ -11,3 +11,30 @@
 .records{max-height:50vh}.records th{position:sticky;top:0}
 .panel-head{flex-wrap:wrap}
 @media(max-width:560px){.modules{grid-template-columns:1fr 1fr;gap:9px}.modules a{padding:13px}.modules span{clear:left;margin-top:6px;float:left}.modules b{padding-top:10px}}
+.overview-row{display:grid;grid-template-columns:minmax(0,2fr) minmax(235px,1fr);gap:16px}
+.worklist,.pipeline{padding:20px;margin-bottom:0}
+.worklist .panel-head{margin-bottom:0;border:none;font-size:12px}
+.worklist td{white-space:nowrap;padding:14px 10px}
+.worklist td a{font-weight:600}
+.review{border-radius:5px;padding:5px 9px;background:#eeecff;color:#5644c3!important}
+.module-heading{margin:26px 0 14px}
+.count-total{display:flex;align-items:baseline;gap:9px;color:#77859b;font-size:13px;margin:18px 0 10px}
+.count-total b{font-size:30px;color:#273954}
+.distribution{display:flex;gap:2px;border-radius:8px;overflow:hidden;height:10px;margin:14px 0 18px}
+.pipeline a{display:flex;gap:10px;align-items:center;padding:8px 0;color:inherit;font-size:13px}
+.pipeline a:hover{text-decoration:underline}
+.pipeline a b{margin-left:auto}
+.pipeline a i{width:10px;height:10px;border-radius:3px}
+.pipeline a:first-of-type i,.distribution i:first-child{background:#f6ad42}
+.pipeline a:nth-of-type(2) i,.distribution i:nth-child(2){background:#7162e9}
+.pipeline a:nth-of-type(3) i,.distribution i:nth-child(3){background:#27b391}
+.modules{gap:12px;grid-template-columns:repeat(auto-fit,minmax(225px,1fr))}
+.modules a{display:flex;align-items:center;padding:15px;gap:12px;border-radius:10px}
+.modules svg{width:36px;padding:8px;flex:none;border-radius:9px}
+.modules b{padding:0;font-size:13px;font-weight:600}
+.modules a span{order:3;margin-left:auto;font-size:10px;white-space:nowrap;padding:4px 7px}
+.modules a:nth-child(5n) svg{color:#ae6120;background:#fff2dc}
+.modules a:nth-child(7n) svg{color:#b9406e;background:#ffe4ee}
+@media(max-width:1000px){.overview-row{grid-template-columns:1fr}}
+:host-context(.dark) .count-total b{color:#f1f3ff}
+@media(max-width:560px){.worklist{padding:14px}.worklist td,.worklist th{padding:12px 5px;white-space:normal;overflow-wrap:anywhere}.worklist tr>:nth-child(3){display:none}.worklist td:last-child{white-space:nowrap}.worklist .panel-head{font-size:11px}}

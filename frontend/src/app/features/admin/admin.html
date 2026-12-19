@@ -1,6 +1,18 @@
 <ng-container *ngIf="home;else manager">
-<div class="lead"><div><div class="eyebrow">ADMINISTRATION / HOME</div><h1>Welcome, {{w.auth.user()?.displayName}}</h1></div>
-<a class="btn primary" routerLink="/projects">Review new projects →</a></div>
+<div class="lead"><div><div class="eyebrow">ADMINISTRATION</div><h1>Welcome, {{w.auth.user()?.displayName}}</h1></div>
+<a class="btn primary" routerLink="/projects">Project Manager →</a></div>
+<p class="alert" *ngIf="error">{{error}}</p>
+<div class="overview-row">
+<section class="panel worklist"><div class="panel-head"><h2>Awaiting approval</h2><a routerLink="/projects">View new projects →</a></div>
+<div class="table-wrap"><table><thead><tr><th>Project</th><th>Customer</th><th>Client deadline</th><th></th></tr></thead>
+<tbody><tr *ngFor="let row of pending"><td><a [routerLink]="['/projects',row.id]">{{row.name}}</a></td><td>{{row.customer}}</td><td>{{(row.client_date|date:'dd MMM y')||'—'}}</td><td><a class="review" [routerLink]="['/projects',row.id,'allocation']">Review</a></td></tr></tbody></table></div>
+<p class="empty" *ngIf="!pending.length">{{loading?'Loading…':error?'Data unavailable':'No projects awaiting approval.'}}</p>
+</section>
+<section class="panel pipeline"><h2>Project status</h2><div class="count-total"><b>{{loading||error?'–':rows.length}}</b> total projects</div>
+<div class="distribution"><i *ngFor="let s of stages" [style.width.%]="100*count(s)/(rows.length||1)"></i></div>
+<a *ngFor="let s of stages" routerLink="/projects" [queryParams]="{status:s}"><i></i>{{s}}<b>{{count(s)}}</b></a></section>
+</div>
+<h2 class="module-heading">All modules</h2>
 <section class="modules">
 <ng-container *ngFor="let m of modules;index as i">
 <a [routerLink]="m[1]||null" [class.planned]="!m[1]" [attr.aria-disabled]="!m[1]">

@@ -29,9 +29,9 @@ export class AdminComponent{
  ['Reports','/reports','M3 3v18h19M8 16v-5M13 16V5M18 16V8']
  ];
  constructor(){
-  if(this.home)this.w.load();
+  if(this.home){this.w.load();this.load()}
   else{
-   this.route.queryParamMap.subscribe(x=>{this.q=x.get('q')||'';this.status=this.q?'All':this.purpose==='Project Manager'?'New':'Open';this.select()});
+   this.route.queryParamMap.subscribe(x=>{this.q=x.get('q')||'';this.status=x.get('status')||(this.q?'All':this.purpose==='Project Manager'?'New':'Open');this.select()});
    this.load()
   }
  }
@@ -42,7 +42,10 @@ export class AdminComponent{
    },error:()=>{this.loading=false;this.error='Project list unavailable.'}})
  }
  cells(r:any){return [String(r.id).padStart(6,'0'),r.name,r.created?formatDate(r.created,'dd/MM/yyyy','en-US'):r.brief_date,r.status,r.division,r.short_name,r.customer,r.creators,r.approved?'Approved':r.status==='New'?'Pending':'—'].map(x=>String(x||'—'))}
- visible(){return this.rows.filter(r=>(this.status==='All'||r.status===this.status)&&(this.division===''||this.division===r.division)&&(this.purpose!=='Formula Manager'||r.project_type==='Matching')&&this.cells(r)[this.columns.indexOf(this.key)].toLowerCase().includes(this.q.trim().toLowerCase()))}
+ stages=['New','Open','Closed'];
+ count(status:string){return this.rows.filter(r=>r.status===status).length}
+ get pending(){return this.rows.filter(r=>r.status==='New'&&!r.approved).sort((a,b)=>(a.client_date||'9999').localeCompare(b.client_date||'9999')).slice(0,4)}
+ visible(){return this.rows.filter(r=>(this.status==='All'||r.status===this.status)&&(this.division===''||this.division===r.division)&&(this.purpose!=='Formula Manager'||r.project_type==='Matching')&&(this.key==='Name'?r.name+' '+r.customer+' '+r.id:this.cells(r)[this.columns.indexOf(this.key)]).toLowerCase().includes(this.q.trim().toLowerCase()))}
  select(){this.choice=this.visible()[0]}
  open(r:any,edit=false){if(r)this.router.navigate(['/projects',r.id,...(edit?['allocation']:[])])}
  export(){excel('Project Manager',[this.columns,...this.visible().map(x=>this.cells(x))])}
