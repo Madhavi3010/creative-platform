@@ -1,3 +1,4 @@
+import {Workspace} from '../../core/workspace';
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -10,12 +11,13 @@ import { Project } from '../../core/models';
 <div class="lead"><div><h1>{{title}}</h1><p>{{home?'Track your fragrance projects from brief to delivery.':'Find a project and open its workflow.'}}</p></div>
 <a *ngIf="auth.hasRole('Sales')" routerLink="/projects/new" class="btn primary">＋ New project</a></div>
 <div class="alert" *ngIf="failed">Projects could not be loaded. <button class="btn" (click)="load()">Retry</button></div>
+<div class="quick" *ngIf="home && auth.hasRole('Sales')"><a *ngFor="let m of w.available.slice(0,5)" [routerLink]="m[1]">{{m[0]}} <strong *ngIf="m[0]==='Messages'||m[0]==='Project Manager'">{{m[0]==='Messages'?w.unread:w.pending}}</strong></a></div>
 <div class="metrics" *ngIf="home">
 <button *ngFor="let tag of tags;index as i" (click)="filter=tag" [class.picked]="filter===tag" [attr.aria-pressed]="filter===tag">
 <span class="symbol"><svg width="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="icons[i]"/></svg></span>
 <span>{{i?tag:'Total'}} projects<strong>{{loading?'–':count(tag)}}</strong></span></button></div>
 <div [class.board]="home">
-<section class="panel project-list">
+<section class="panel project-list" [attr.data-highlight]="w.prefs.color">
 <div class="panel-head"><h2>{{filter==='All'?'All':filter}} projects</h2>
 <select aria-label="Project status" [(ngModel)]="filter"><option *ngFor="let s of tags" [value]="s">{{s==='All'?'All statuses':s}}</option></select></div>
 <input *ngIf="!home" type="search" aria-label="Filter projects" placeholder="Filter by project, customer or ID" [(ngModel)]="query">
@@ -31,13 +33,13 @@ import { Project } from '../../core/models';
 <a routerLink="/queue" class="queue-card"><span>My queue</span><b>Review pending work →</b></a></div>
 </div>`})
 export class HomeComponent {
- auth=inject(AuthService);api=inject(ApiService);route=inject(ActivatedRoute);
+ w=inject(Workspace);auth=inject(AuthService);api=inject(ApiService);route=inject(ActivatedRoute);
  title=this.route.snapshot.data['title']||'Overview';home=this.title==='Overview'||this.title==='Dashboard';
  rows:Project[]=[];loading=true;failed=false;query='';filter='All';tags=['All','New','Open','Closed'];
  icons=['M2 5h8l2 3h10v12H2zM2 9h19','M12 3a9 9 0 1 0 .1 0M8 12h8M12 8v8','M12 3a9 9 0 1 0 .1 0M12 7v5l4 2','M12 3a9 9 0 1 0 .1 0M8 12l3 3 5-6'];
  types=['Matching','Collection'];
  constructor(){this.route.queryParamMap.subscribe(params=>this.query=params.get('q')||'');this.load()}
- load(){this.failed=false;this.loading=true;this.api.projects().subscribe({next:v=>{this.rows=[...v].sort((a,b)=>b.id-a.id);this.loading=false},error:()=>{this.loading=false;this.failed=true}})}
+ load(){this.failed=false;this.loading=true;this.api.projects().subscribe({next:v=>{this.w.load();this.rows=[...v].sort((a,b)=>b.id-a.id);this.loading=false},error:()=>{this.loading=false;this.failed=true}})}
  total(t:string){return this.rows.filter(x=>x.projectType===t).length}
  get ring(){return this.rows.length?'conic-gradient(#6554df '+100*this.total('Matching')/this.rows.length+'%,#c8c0ff 0)':'#ececf5'}
  count(s:string){return this.rows.filter(p=>s==='All'||p.status===s).length}

@@ -1,8 +1,28 @@
-import { Component,inject,signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { Router,RouterLink } from '@angular/router';
-import { NgIf,NgFor } from '@angular/common';
-import { ApiService } from '../../core/api.service';
-import { NewProject } from '../../core/models';
-@Component({standalone:true,imports:[FormsModule,RouterLink,NgIf,NgFor],template:`<div class="title-card"><div><div class="eyebrow">PROJECTS / NEW PROJECT</div><h1>New project</h1><p>Enter the client request to start the workflow.</p></div></div><div class="two-col form-layout"><section class="panel"><div class="panel-head"><h2>Request details</h2><span class="muted">Fields marked * are required</span></div><form (ngSubmit)="save()" #f="ngForm" class="form-grid"><label>Project name *<input name="name" required [(ngModel)]="model.name" placeholder="e.g. Summer fragrance matching" /></label><label>Customer *<select name="customerId" [(ngModel)]="model.customerId" required><option *ngFor="let x of refs.customers" [ngValue]="x.id">{{x.name}} {{x.role}}</option></select></label><label>Project type *<select name="projectTypeId" [(ngModel)]="model.projectTypeId" required><option *ngFor="let x of refs.types" [ngValue]="x.id">{{x.name}} {{x.role}}</option></select></label><label>Application *<select name="applicationId" [(ngModel)]="model.applicationId" required><option *ngFor="let x of refs.applications" [ngValue]="x.id">{{x.name}} {{x.role}}</option></select></label><label>Dosage (%) *<input name="dosage" type="number" min="0" max="100" step="0.01" required [(ngModel)]="model.dosage" /></label><label>Volume *<input name="volume" type="number" min="0" step="0.01" required [(ngModel)]="model.volume" /></label><label class="span2">Client brief / comments<textarea name="description" rows="5" [(ngModel)]="model.description" placeholder="Requirements, benchmark, target consumer and variants"></textarea></label><div class="span2 alert" *ngIf="error()">{{error()}}</div><div class="span2 actions"><a routerLink="/projects" class="btn outline">Cancel</a><button class="btn primary" [disabled]="!f.valid || busy()">{{busy() ? 'Saving…' : 'Save project'}}</button></div></form></section><aside class="panel"><div class="panel-head"><h2>What happens next</h2></div><ol class="steps"><li>Admin assigns evaluator, shipper and perfumer for Matching.</li><li>Evaluator starts project and selects or reviews formulas.</li><li>Submission is prepared for samples.</li><li>Shipper and sampler prepare and dispatch.</li><li>Sales collects feedback and closes the project.</li></ol></aside></div>`})
-export class NewProjectComponent{private api=inject(ApiService);refs:any={};constructor(){this.api.lookups().subscribe(x=>this.refs=x)}private router=inject(Router);model:NewProject={name:'',customerId:0,projectTypeId:0,applicationId:0,dosage:0,volume:0,description:''};busy=signal(false);error=signal('');save(){this.busy.set(true);this.api.createProject(this.model).subscribe({next:x=>this.router.navigate(['/projects',x.id]),error:e=>{this.error.set(e.error?.error || 'Unable to save project. Verify fields and database.');this.busy.set(false);}});}}
+import {Component,inject} from '@angular/core';
+import {CommonModule} from '@angular/common';
+import {FormsModule} from '@angular/forms';
+import {Router,RouterLink} from '@angular/router';
+import {ApiService} from '../../core/api.service';
+import {Workspace} from '../../core/workspace';
+@Component({standalone:true,imports:[FormsModule,RouterLink,CommonModule],templateUrl:'new.html'})
+export class NewProjectComponent{
+ api=inject(ApiService);router=inject(Router);w=inject(Workspace);
+ model:any={name:'',dosage:0,volume:null,description:''};
+ refs:any={};busy=false;error='';tab=0;customer:any;location:any;contact:any;
+ tabs=['Project','Regulatory Requirements / Application Type','Description','Attachments','Resource Allocation'];
+ d:any={'Date of Brief':new Date().toISOString().slice(0,10),Currency:'INR','First Order Unit':'kg','Per Years Unit':'kg','Sample Unit':'ml','Base Unit':'g'};
+ flags=['Need To Evaluated Sample?','Client Base Provided?','Oil Sample Provided?','GC Analysis Required for Oil Sample?','Other Client Sample Provided?'];
+ constructor(){this.api.lookups().subscribe({next:x=>this.refs=x,error:()=>this.error='Could not load masters.'})}
+ choose(){
+  this.customer=this.refs.customers.find((x:any)=>x.id===this.model.customerId);
+  const p=this.customer.profile||{};
+  this.location=p.locations?.[0]||p;this.contact=p.contacts?.[0]||p;
+  this.d.Currency=p.Currency||'INR';this.d['End Use Country']=this.location.Country||p.Country||'';
+ }
+ file(e:Event){this.d.files=Array.from((e.target as HTMLInputElement).files||[],f=>f.name)}
+ save(){
+  this.busy=true;
+  this.model.details={...this.d,location:this.location.Location,contact:this.contact.Name,code:this.customer.code};
+  this.api.createProject(this.model).subscribe({next:r=>this.router.navigate(['/projects',r.id]),error:e=>{this.error=e.error?.error||'Check project fields.';this.busy=false}})
+ }
+}

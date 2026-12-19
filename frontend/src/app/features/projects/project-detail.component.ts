@@ -1,3 +1,4 @@
+import {Workspace} from '../../core/workspace';
 import {Component,inject} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
@@ -14,7 +15,7 @@ export class ProjectDetailComponent {
  id=Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
  url='/api/projects/'+this.id+'/work';
  p:any={}; w:any={}; refs:any={}; error=''; busy=false;
- d:any={items:[{}],book:1,pricing:'Manual',quoteMarkup:0,saleMarkup:0,unit:'g',printCode:true};
+ d:any={items:[{}],book:inject(Workspace).prefs.book||1,pricing:'Manual',quoteMarkup:0,saleMarkup:0,unit:'g',printCode:true};
  tab='Ingredients'; printType=''; printRow:any;
  constructor(){
   this.api.project(this.id).subscribe(x=>this.p=x);

@@ -74,7 +74,10 @@ projects.MapPost("",async (NewProjectRequest payload,Db source,ClaimsPrincipal c
         return Results.BadRequest(new{error="Invalid project name, customer, type, application, dosage or volume."});
     await using var db=await source.Open();await using var tx=await db.BeginTransactionAsync();
 
-    var id=await db.ExecuteScalarAsync<long>("INSERT INTO projects (name,customer_id,project_type_id,application_id,dosage,volume,project_manager_id,description,status) VALUES (@Name,@CustomerId,@ProjectTypeId,@ApplicationId,@Dosage,@Volume,@ProjectManagerId,@Description,'New') RETURNING id",payload,tx);
+    if(await db.ExecuteScalarAsync<int?>("select id from customers where id=@cid and active for share",new{cid=payload.CustomerId},tx)==null)return Results.BadRequest(new{error="Choose an active customer."});
+    var id=await db.ExecuteScalarAsync<long>("INSERT INTO projects (name,customer_id,project_type_id,application_id,dosage,volume,project_manager_id,description,status) VALUES (@Name,@CustomerId,@ProjectTypeId,@ApplicationId,@Dosage,@Volume,@ProjectManagerId,@Description,'New') RETURNING id",new{payload.Name,payload.CustomerId,payload.ProjectTypeId,payload.ApplicationId,payload.Dosage,payload.Volume,payload.ProjectManagerId,payload.Description},tx);
+    if(payload.Details is {} details)
+        await db.ExecuteAsync("update projects set request_data=cast(@data as jsonb) where id=@id",new{id,data=details.GetRawText()},tx);
     await db.ExecuteAsync("INSERT INTO project_events (project_id, event_type, actor_user_id, details) VALUES (@id,'ProjectCreated',@actor,'Created')",new{id,actor=long.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!)},tx);
     await tx.CommitAsync();return Results.Created($"/api/projects/{id}",new{id});
 }).RequireAuthorization(p=>p.RequireRole("Sales"));
@@ -112,16 +115,16 @@ app.MapGet("/api/queue",async (Db source,ClaimsPrincipal caller)=>{
 static long Actor(ClaimsPrincipal u)=>long.Parse(u.FindFirstValue(ClaimTypes.NameIdentifier)!);
 app.MapGet("/api/messages",async(Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
- return Results.Ok(await db.QueryAsync("select subject,body from messages where user_id=@actor order by id desc limit 100",new{actor=Actor(u)}));
+ return Results.Ok(await db.QueryAsync("select id,subject,body,read_at,created_at from messages where user_id=@actor order by id desc limit 100",new{actor=Actor(u)}));
 }).RequireAuthorization();
-app.MapGet("/api/lookups",async(Db source)=>{
+app.MapGet("/api/lookups",async(Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
  return Results.Content(await db.ExecuteScalarAsync<string>("""
- select json_build_object('customers',(select json_agg(c) from customers c),
+ select json_build_object('customers',(select json_agg(json_build_object('id',c.id,'name',c.name,'code',c.code,'profile',case when @sales then c.profile else null end)) from customers c where active),
  'types',(select json_agg(t) from project_types t),'applications',(select json_agg(a) from applications a),
  'people',(select json_agg(x) from (select u.id,u.display_name as name,r.name as role from users u join user_roles ur on ur.user_id=u.id join roles r on r.id=ur.role_id where is_active) x),
  'books',(select json_agg(b) from cost_books b),'ingredients',(select json_agg(i) from ingredients i))::text
- """),"application/json");
+ """,new{sales=u.IsInRole("Sales")||u.IsInRole("Admin")}),"application/json");
 }).RequireAuthorization();
 app.MapGet("/api/collection",async(Db source,string? query)=>{
  await using var db=await source.Open();
@@ -130,7 +133,7 @@ app.MapGet("/api/collection",async(Db source,string? query)=>{
 projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
  var json=await db.ExecuteScalarAsync<string>("""
- select json_build_object('approved',p.approved,'matching',t.requires_perfumer,'status',p.status,'outcome',p.outcome,
+ select json_build_object('manager',p.project_manager_id,'details',p.request_data,'approved',p.approved,'matching',t.requires_perfumer,'status',p.status,'outcome',p.outcome,
  'team',(select json_agg(r) from project_resources r where project_id=p.id),
  'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,
  case when @technical then (select json_agg(i) from formula_items i where i.formula_id=h.id) end as items
@@ -146,6 +149,7 @@ projects.MapPost("/{id:long}/work/{op}",async(long id,string op,System.Text.Json
  await db.ExecuteAsync("select advance(@id,@actor,@op,cast(@payload as jsonb))",new{id,actor=Actor(u),op,payload=data.GetRawText()});
  return Results.NoContent();
 });
+app.MapWorkspace();
 app.Run();
 internal static class ProjectSql { public const string Value="SELECT p.id AS Id,p.name AS Name,c.name AS CustomerName,pt.name AS ProjectType,p.status AS Status,a.name AS Application,p.deadline::text AS Deadline,p.description AS Description FROM projects p LEFT JOIN customers c ON c.id=p.customer_id LEFT JOIN project_types pt ON pt.id=p.project_type_id LEFT JOIN applications a ON a.id=p.application_id"; }
 public partial class Program {}

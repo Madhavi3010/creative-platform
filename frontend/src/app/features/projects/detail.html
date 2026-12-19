@@ -1,4 +1,5 @@
-<div class="title-card"><div><div class="eyebrow">{{p.customerName}} / {{p.projectType}} · #{{id}}</div><h1>{{p.name}}</h1>{{p.description}}</div><span class="status">{{w.status}} {{w.outcome}}</span></div>
+<div class="title-card"><div><div class="eyebrow">PRJ-{{id | number:"3.0-0"}} · {{p.customerName}} / {{p.projectType}} · #{{id}}</div><h1>{{p.name}}</h1>{{p.description}}</div><span class="status">{{w.status}} {{w.outcome}}</span></div>
+<details class="panel" *ngIf="w.details"><summary>Request details</summary><div class="fields"><div *ngFor="let x of w.details|keyvalue"><small>{{x.key}}</small><p>{{x.value}}</p></div></div></details>
 <div class="alert" *ngIf="error" role="alert">{{error}}</div>
 <section class="panel" *ngIf="w.status==='New'">
 <h2>{{w.approved?'Approved':'Awaiting Admin approval'}}</h2>

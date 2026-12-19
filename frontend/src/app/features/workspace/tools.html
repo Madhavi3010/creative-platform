@@ -1,0 +1,37 @@
+<div class="lead"><div><h1>{{page}}</h1><p>{{w.auth.user()?.displayName}}</p></div><a class="btn outline" routerLink="/">Home</a></div>
+<div role="status" *ngIf="msg || error" [class]="error?'alert':'success'">{{error||msg}}</div>
+<ng-container *ngIf="page==='Notes'">
+<section class="panel"><div class="panel-head"><h2>Shared notes</h2><div class="actions"><button class="btn outline" (click)="q={};reload()">Reset</button><button class="btn" (click)="reload()">Refresh</button></div></div>
+<div class="fields"><label>Begin<input type="date" [(ngModel)]="q.begin"></label><label>End<input type="date" [(ngModel)]="q.end"></label><label>Entered by<input [(ngModel)]="q.author"></label><label>Subject<input [(ngModel)]="q.subject"></label><label>Notes<input [(ngModel)]="q.body"></label></div></section>
+<div class="two-col"><section class="panel table-wrap"><table><tr><th>Date</th><th>Entered by</th><th>Subject</th></tr><tr *ngFor="let n of filtered()"><td>{{n.stamp|date:'dd/MM/yyyy'}}</td><td>{{n.author}}</td><td><button class="text-btn" (click)="selected=n">{{n.subject||'View note'}}</button></td></tr></table><p *ngIf="!filtered().length">No matching notes</p></section>
+<section class="panel"><h2>{{selected?.subject||'Notes'}}</h2><p class="long">{{selected?.body}}</p></section></div>
+<section class="panel form-stack"><h2>New note · Visible to everyone</h2><label>Subject<input [(ngModel)]="draft.subject"></label><label>Notes *<textarea [(ngModel)]="draft.body"></textarea></label><button class="btn" [disabled]="!draft.body?.trim()" (click)="save('notes',draft)">Save note</button></section></ng-container>
+<ng-container *ngIf="page==='Settings' && prefs.favourites">
+<section class="panel"><h2>User preferences</h2><div class="fields">
+<label>Cost Book<select [(ngModel)]="prefs.book"><option *ngFor="let x of refs.books" [ngValue]="x.id">{{x.name}}</option></select></label>
+<label>Window Position<select [(ngModel)]="prefs.position"><option>Middle</option><option>Top</option></select></label>
+<label>Default Raw Material Filter<select [(ngModel)]="prefs.filter"><option>Name</option><option>Code</option></select></label>
+<label>Project Highlights Color<select [(ngModel)]="prefs.color"><option>N/A</option><option>Violet</option><option>Blue</option><option>Green</option></select></label></div></section>
+<section class="panel"><div class="panel-head"><h2>Favourites</h2><button class="btn" (click)="save('preferences',prefs,true)">Save settings</button></div>
+<div class="fields"><label class="check" *ngFor="let m of w.available"><input type="checkbox" [checked]="prefs.favourites.includes(m[0])" (click)="toggle(prefs.favourites,m[0])">{{m[0]}}</label></div></section>
+<section class="panel"><h2>Change password</h2><div class="fields"><label>Current password<input type="password" [(ngModel)]="pass.current"></label><label>New password · 12 characters minimum<input type="password" [(ngModel)]="pass.next"></label><button class="btn outline" [disabled]="!pass.current||!(pass.next?.length>=12)" (click)="save('password',pass)">Change password</button></div></section>
+</ng-container>
+<ng-container *ngIf="page==='Maintenance' && w.can('Customer')">
+<section class="panel" *ngIf="!section">
+<div class="panel-head"><h2>Master data</h2><input class="filter" type="search" placeholder="Find master" [(ngModel)]="search"></div>
+<ng-container *ngFor="let g of groups"><h3 *ngIf="w.auth.hasRole('Admin')||g===groups[0]">{{g[0]}}</h3><div class="fields"><ng-container *ngFor="let m of g.slice(1)">
+<ng-container *ngIf="matches(m) && (w.auth.hasRole('Admin')||live.slice(0,3).includes(m))">
+<a *ngIf="live.slice(0,3).includes(m)" class="module" routerLink="/customers" [queryParams]="{tab:m}">{{m}} <span class="right">›</span></a>
+<button *ngIf="!live.slice(0,3).includes(m)" class="module" [disabled]="!live.includes(m)" (click)="section=m">{{m}} <small class="right">{{live.includes(m)?'›':'Planned'}}</small></button>
+</ng-container></ng-container></div></ng-container></section>
+<section class="panel" *ngIf="section && w.auth.hasRole('Admin')"><div class="panel-head"><h2>{{section}}</h2><button class="btn outline" (click)="section='';msg=error=''">Back</button></div>
+<div class="form-grid" *ngIf="section==='User'">
+<label>User ID<input [(ngModel)]="account.username"></label><label>Display name<input [(ngModel)]="account.name"></label>
+<label>Role<select [(ngModel)]="account.role"><option *ngFor="let r of ['Admin','Sales','Evaluator','Shipper','Perfumer','Sampler']">{{r}}</option></select></label>
+<label>Password · 12 characters minimum<input type="password" [(ngModel)]="account.password"></label>
+<button class="btn" [disabled]="!account.username||!account.name||!(account.password?.length>=12)" (click)="save('accounts',account)">Create user</button></div>
+<div class="form-stack" *ngIf="section!=='User'"><label>User<select [(ngModel)]="uid" (ngModelChange)="access()"><option *ngFor="let u of refs.people" [ngValue]="u.id">{{u.name}} · {{u.role}}</option></select></label>
+<p>Admins have full access. Customer access is required for all other customer actions.</p>
+<label class="check" *ngFor="let k of permissions"><input type="checkbox" [checked]="rights.includes(k)" (click)="toggle(rights,k)">{{k}}</label>
+<button class="btn" [disabled]="!uid" (click)="save('access/'+uid,rights,true)">Save permissions</button></div></section></ng-container>
+<section class="panel table-wrap" *ngIf="page==='Reports'"><h2>Project status report</h2><table><tr><th>Code</th><th>Project</th><th>Customer</th><th>Type</th><th>Status</th></tr><tr *ngFor="let r of rows"><td>{{r.id|number:'3.0-0'}}</td><td>{{r.name}}</td><td>{{r.customerName}}</td><td>{{r.projectType}}</td><td>{{r.status}}</td></tr></table></section>
