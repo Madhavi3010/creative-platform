@@ -1,0 +1,24 @@
+<div class="lead"><div><a routerLink="/projects">← Project Manager</a><h1>Update project</h1></div><a class="btn outline" [routerLink]="['/projects',id]">Project details</a></div>
+<p class="alert" *ngIf="error">{{error}}</p><div class="success" role="status" *ngIf="message">{{message}}</div>
+<ng-container *ngIf="work">
+<section class="panel"><div class="panel-head"><h2>{{id.toString().padStart(6,'0')}} · {{p.name}}</h2><span class="pill">{{work.status}} · {{work.approved?'Approved':'Awaiting approval'}}</span></div>
+<div class="fields"><label>Customer<p>{{p.customerName}}</p></label><label>Project Type<p>{{work.matching?'Matching':'New Product Development'}}</p></label><label>Application<p>{{p.application}}</p></label><label>Client Deadline<p>{{(work.details?.Deadline|date:'dd/MM/yyyy')||'—'}}</p></label></div></section>
+<div class="actions tabs"><button *ngFor="let t of tabs" class="btn" [class.outline]="tab!==t" (click)="tab=t">{{t}}</button></div>
+<section class="panel" *ngIf="tab==='Resource Allocation'">
+<div class="panel-head"><h2>Resource Allocation</h2><span class="muted">{{dirty?'Unsaved changes':'* Required'}}</span></div>
+<fieldset class="form-grid" [disabled]="busy||work.status!=='New'" (change)="dirty=true;message=''" (input)="dirty=true;message=''">
+<label>Project Manager *<select [(ngModel)]="form.projectManagerId"><option [ngValue]="null">Select manager</option><option *ngFor="let u of refs.people" [ngValue]="u.id">{{u.name}} · {{u.role}}</option></select></label>
+<label>Evaluators *<select [(ngModel)]="form.evaluatorId"><option [ngValue]="null">Select evaluator</option><option *ngFor="let u of people('Evaluator')" [ngValue]="u.id">{{u.name}}</option></select></label>
+<label>Creators {{work.matching?'· Perfumer *':''}}<select [disabled]="!work.matching" [(ngModel)]="form.perfumerId"><option [ngValue]="null">{{work.matching?'Select perfumer':'Not required for this project type'}}</option><option *ngFor="let u of people('Perfumer')" [ngValue]="u.id">{{u.name}}</option></select></label>
+<label>Shippers *<select [(ngModel)]="form.shipperId"><option [ngValue]="null">Select shipper</option><option *ngFor="let u of people('Shipper')" [ngValue]="u.id">{{u.name}}</option></select></label>
+<label>Internal Deadline<input type="date" [(ngModel)]="form.internalDeadline"></label>
+<label>Cost (Rs.)<input type="number" min="0" step="0.01" [(ngModel)]="form.cost"></label></fieldset>
+<p class="muted">Saving changes resets approval. The project stays New until the assigned evaluator starts it.</p>
+<div class="actions" *ngIf="work.status==='New'"><button class="btn outline" [disabled]="busy||!dirty" (click)="load()">Reset</button>
+<button class="btn" [class.outline]="!dirty" [disabled]="busy||!dirty||!valid" (click)="send(false)">Save allocation</button>
+<button class="btn primary" [disabled]="busy||dirty||!valid||work.approved" (click)="send(true)">Approve allocation</button></div></section>
+<section class="panel" *ngIf="tab!=='Resource Allocation'"><h2>{{tab}}</h2>
+<div class="fields" *ngIf="tab==='Project'"><label *ngFor="let entry of work.details|keyvalue">{{entry.key}}<p>{{entry.value}}</p></label></div>
+<p *ngIf="tab===tabs[1]">{{work.details?.regulatory||'—'}} · {{work.details?.applicationType||'—'}}</p>
+<p *ngIf="tab==='Description'">{{p.description||'No description'}}</p><p *ngIf="tab==='Attachments'">{{work.details?.files?.join(', ')||'No attachments'}}</p></section>
+</ng-container>

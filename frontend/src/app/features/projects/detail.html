@@ -5,7 +5,7 @@
 <h2>{{w.approved?'Approved':'Awaiting Admin approval'}}</h2>
 <p *ngFor="let r of w.team">{{r.role}} · User #{{r.user_id}}</p>
 <div class="actions">
-<a class="btn outline" *ngIf="auth.hasRole('Admin')" [routerLink]="['/projects',id,'allocation']">Allocate team</a>
+<a class="btn outline" *ngIf="auth.hasRole('Admin')" [routerLink]="['/projects',id,'allocation']">Update</a>
 <button *ngIf="auth.hasRole('Admin') && !w.approved" (click)="run('approve')">Approve allocation</button>
 <button *ngIf="auth.hasRole('Evaluator') && w.approved" (click)="run('start')">Start project</button></div></section>
 <ng-container *ngIf="w.status==='Open'">

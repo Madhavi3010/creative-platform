@@ -7,7 +7,7 @@ export class Workspace {
  http=inject(HttpClient); auth=inject(AuthService);
  prefs:any={}; unread=0; pending=0; permissions:string[]=[];
  modules=[
-  ['Messages','/messages'],['Project Manager','/projects'],['New Project','/projects/new','Sales'],
+  ['Messages','/messages'],['Project Manager','/projects'],['New Project','/projects/new','Sales','Admin'],
   ['Customer Service','/customer-service','Sales','Admin'],['Reports','/reports'],
   ['Collection','/collection','Evaluator','Admin','Perfumer'],['Evaluation','/queue','Evaluator'],
   ['Formula Manager','/queue','Perfumer'],['Sample Manager','/samples','Shipper','Sampler'],

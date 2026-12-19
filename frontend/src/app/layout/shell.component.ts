@@ -13,7 +13,7 @@ import {AuthService} from '../core/auth.service';
 <div class="sidebar-caption">{{group.label}}</div>
 <ng-container *ngFor="let link of group.links">
 <a *ngIf="allowed(link.roles)" [routerLink]="link.url" routerLinkActive="active" [routerLinkActiveOptions]="{exact:link.url==='/'}">
-<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path [attr.d]="link.icon"/></svg>{{sales && link.url==='/'?'Home':sales && link.url==='/projects'?'Project Manager':link.title}}</a>
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path [attr.d]="link.icon"/></svg>{{sales && link.url==='/'?'Home':(sales || auth.hasRole('Admin')) && link.url==='/projects'?'Project Manager':link.title}}</a>
 </ng-container></ng-container>
 <a routerLink="/maintenance" routerLinkActive="active" *ngIf="w.can('Customer')">Maintenance</a>
 <a routerLink="/reports" routerLinkActive="active">Reports</a>

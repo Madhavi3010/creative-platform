@@ -1,13 +1,35 @@
+import {Component,inject} from '@angular/core';
+import {CommonModule} from '@angular/common';
+import {FormsModule} from '@angular/forms';
+import {ActivatedRoute,RouterLink} from '@angular/router';
+import {forkJoin} from 'rxjs';
+import {ApiService} from '../../core/api.service';
 import {HttpClient} from '@angular/common/http';
-import { Component,inject,signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute,RouterLink,Router } from '@angular/router';
-import { NgIf,NgFor } from '@angular/common';
-import { ApiService } from '../../core/api.service';
-@Component({standalone:true,imports:[FormsModule,RouterLink,NgIf,NgFor],template:`<div class="title-card"><div><div class="eyebrow">ADMIN / RESOURCE ALLOCATION</div><h1>Resource allocation</h1><p>Assign the team for the project's next steps.</p></div></div><section class="panel narrow"><div class="panel-head"><h2>Who works on this project</h2></div><form (ngSubmit)="save()" class="form-grid"><label>Project manager<select name="managerId" [(ngModel)]="managerId" required><option *ngFor="let x of refs.people" [ngValue]="x.id">{{x.name}} {{x.role}}</option></select></label><label>Evaluator *<select name="evaluatorId" [(ngModel)]="evaluatorId" required><option *ngFor="let x of people('Evaluator')" [ngValue]="x.id">{{x.name}} {{x.role}}</option></select></label><label *ngIf="matching">Perfumer (Matching)<select name="perfumerId" [(ngModel)]="perfumerId" required><option *ngFor="let x of people('Perfumer')" [ngValue]="x.id">{{x.name}} {{x.role}}</option></select></label><label>Shipper<select name="shipperId" [(ngModel)]="shipperId" required><option *ngFor="let x of people('Shipper')" [ngValue]="x.id">{{x.name}} {{x.role}}</option></select></label><label class="span2">Internal deadline<input type="date" name="deadline" [(ngModel)]="deadline" /></label><div class="span2 alert" *ngIf="error()">{{error()}}</div><div class="span2 success" *ngIf="success()">Allocation saved.</div><div class="span2 actions"><a routerLink="/projects" class="btn outline">Cancel</a><button class="btn primary">Save allocation</button></div></form></section>`})
-export class AllocationComponent{private router=inject(Router);private api=inject(ApiService);refs:any={};constructor(){this.api.lookups().subscribe(x=>this.refs=x);
-inject(HttpClient).get<any>('/api/projects/'+this.route.snapshot.paramMap.get('id')+'/work').subscribe(w=>{
- this.matching=w.matching;this.managerId=w.manager;
- const user=(role:string)=>w.team?.find((r:any)=>r.role===role)?.user_id;
- this.evaluatorId=user('Evaluator');this.perfumerId=user('Perfumer');this.shipperId=user('Shipper')
-})}matching=false;people(role:string){return (this.refs.people||[]).filter((x:any)=>x.role===role)}private route=inject(ActivatedRoute);managerId:number|null=null;evaluatorId:number|null=null;perfumerId:number|null=null;shipperId:number|null=null;deadline='';error=signal('');success=signal(false);save(){this.error.set('');this.api.allocate(Number(this.route.snapshot.paramMap.get('id')),{projectManagerId:this.managerId,evaluatorId:this.evaluatorId,perfumerId:this.perfumerId,shipperId:this.shipperId,internalDeadline:this.deadline||null}).subscribe({next:()=>this.router.navigate(['/projects',this.route.snapshot.paramMap.get('id')]),error:e=>this.error.set(e.error?.error||'Allocation failed.')});}}
+
+@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'allocation.html'})
+export class AllocationComponent{
+ api=inject(ApiService);http=inject(HttpClient);id=Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
+ url='/api/projects/'+this.id+'/work';
+ refs:any={};p:any;work:any;form:any={};error='';message='';busy=false;dirty=false;
+ tab='Resource Allocation';tabs=['Project','Regulatory Requirements / Application Type','Description','Attachments','Resource Allocation'];
+ constructor(){this.load()}
+ people(role:string){return (this.refs.people||[]).filter((x:any)=>x.role===role)}
+ get valid(){const f=this.form;return this.work?.status==='New'&&f.projectManagerId&&f.evaluatorId&&f.shipperId&&(!this.work.matching||f.perfumerId)&&(f.cost==null||f.cost>=0)}
+ load(){
+  this.busy=true;this.error='';
+  forkJoin({refs:this.api.lookups(),project:this.api.project(this.id),work:this.http.get<any>(this.url)}).subscribe({
+   next:({refs,project,work})=>{
+    this.refs=refs;this.p=project;this.work=work;
+    const user=(role:string)=>work.team?.find((r:any)=>r.role===role)?.user_id??null;
+    this.form={projectManagerId:work.manager,evaluatorId:user('Evaluator'),perfumerId:work.matching?user('Perfumer'):null,shipperId:user('Shipper'),internalDeadline:work.internalDeadline||null,cost:work.allocationCost??null};
+    this.busy=this.dirty=false;
+   },error:()=>{this.busy=false;this.error='Unable to load project and resources.'}
+  })
+ }
+ send(approve:boolean){
+  if(this.busy||!this.valid||(approve&&(this.dirty||this.work.approved)))return;
+  this.busy=true;this.message=this.error='';
+  const action=approve?this.http.post(this.url+'/approve',{}):this.api.allocate(this.id,{...this.form,internalDeadline:this.form.internalDeadline||null});
+  action.subscribe({next:()=>{this.message=approve?'Approved. The evaluator can now start this project.':'Allocation saved. Review the team and approve.';this.load()},error:e=>{this.busy=false;this.error=e.error?.error||'Check resource roles and project status.'}})
+ }
+}

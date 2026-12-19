@@ -8,7 +8,7 @@ Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run thes
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql -f db/migrations/009.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
@@ -56,3 +56,7 @@ After migration 006 apply 007.sql to restrict Sales grid updates to the submissi
 ### Sales inline editing
 
 Apply 008.sql after 007.sql. Sales can amend New and Open project details. Changing an Open project's workflow type or manager is blocked. New edits reset approval. Closed projects stay locked. Pending maps to the existing None database status. Sales can explicitly change shipping status for submitted items without creating or deleting a courier record. Drop retains the item and is not a client result. The current Win/Loss rule still requires shipped, decided items.
+
+## Administrator handoff
+
+For existing databases through 008 apply 009.sql as creative_owner before upgrading the API. Admin opens Project Manager, selects a New project and clicks Update. In Resource Allocation choose the manager, evaluator and shipper. Matching also requires a perfumer. Cost is an optional nonnegative amount in rupees. Save resets approval. Approve separately. Only the assigned evaluator can start the project. Admin home includes links to planned modules that remain disabled.

@@ -1,0 +1,28 @@
+<ng-container *ngIf="home;else manager">
+<div class="lead"><div><div class="eyebrow">ADMINISTRATION / HOME</div><h1>Welcome, {{w.auth.user()?.displayName}}</h1></div>
+<a class="btn primary" routerLink="/projects">Review new projects →</a></div>
+<section class="modules">
+<ng-container *ngFor="let m of modules;index as i">
+<a [routerLink]="m[1]||null" [class.planned]="!m[1]" [attr.aria-disabled]="!m[1]">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="m[2]"/></svg>
+<span *ngIf="i<2">{{i?w.pending:w.unread}} {{i?'pending':'unread'}}</span>
+<span *ngIf="!m[1]">Planned</span><b>{{m[0]}}</b></a></ng-container>
+</section></ng-container>
+<ng-template #manager>
+<div class="lead"><div><div class="eyebrow">ADMINISTRATION / PROJECTS</div><h1>{{purpose}}</h1><p>Double-click a project to view its details.</p></div><a routerLink="/projects/new" class="btn primary">＋ New Project</a></div>
+<section class="panel">
+<div class="panel-head"><h2>{{visible().length}} projects</h2><div class="actions">
+<button class="btn outline" (click)="load()">Refresh</button><button class="btn outline" (click)="export()">Excel Export</button><a class="btn outline" routerLink="/notes">Notes</a>
+<button class="btn outline" [disabled]="!choice" (click)="open(choice)">View</button>
+<button class="btn primary" title="Update" [disabled]="choice?.status!=='New'" (click)="open(choice,true)">Update</button></div></div>
+<div class="fields">
+<label>Filter By<select [(ngModel)]="key" (change)="select()"><option *ngFor="let k of columns">{{k}}</option></select></label>
+<label>{{key}}<input type="search" [(ngModel)]="q" (input)="select()" (keyup.enter)="open(visible()[0])"></label>
+<label>Status<select [(ngModel)]="status" (change)="select()"><option *ngFor="let s of ['All','New','Open','Closed']">{{s}}</option></select></label>
+<label>Division<select [(ngModel)]="division" (change)="select()"><option value="">All</option><option *ngFor="let d of divisions">{{d}}</option></select></label></div>
+<div class="table-wrap records"><table><thead><tr><th *ngFor="let col of columns">{{col}}</th></tr></thead>
+<tbody><tr *ngFor="let r of visible()" tabindex="0" (click)="choice=r" (dblclick)="open(r)" (keydown.enter)="open(r)" [class.chosen]="choice===r"><td *ngFor="let v of cells(r)">{{v}}</td></tr></tbody></table></div>
+<div *ngIf="loading||error||!visible().length" class="empty">{{error||(loading?'Loading projects…':'No matching projects')}}</div></section>
+<section class="panel" *ngIf="choice"><div class="lead"><div><h2>{{choice.name}}</h2><p>{{choice.customer}} · {{choice.project_type==='Collection'?'New Product Development':choice.project_type}}</p></div><a routerLink="/customer-service" [queryParams]="{project:choice.id}" class="btn outline">Customer Service</a></div>
+<div class="fields"><label>Entered by<p>{{choice.entered_by||'—'}}</p></label><label>Application<p>{{choice.application}}</p></label><label>Client deadline<p>{{(choice.client_date|date:'dd/MM/yyyy')||'—'}}</p></label><label>Internal deadline<p>{{(choice.internal_date|date:'dd/MM/yyyy')||'—'}}</p></label></div></section>
+</ng-template>

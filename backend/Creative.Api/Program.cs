@@ -80,7 +80,7 @@ projects.MapPost("",async (NewProjectRequest payload,Db source,ClaimsPrincipal c
         await db.ExecuteAsync("update projects set request_data=cast(@data as jsonb) where id=@id",new{id,data=details.GetRawText()},tx);
     await db.ExecuteAsync("INSERT INTO project_events (project_id, event_type, actor_user_id, details) VALUES (@id,'ProjectCreated',@actor,'Created')",new{id,actor=long.Parse(caller.FindFirstValue(ClaimTypes.NameIdentifier)!)},tx);
     await tx.CommitAsync();return Results.Created($"/api/projects/{id}",new{id});
-}).RequireAuthorization(p=>p.RequireRole("Sales"));
+}).RequireAuthorization(p=>p.RequireRole("Sales","Admin"));
 projects.MapPut("/{id:long}/request",async(long id,NewProjectRequest payload,Db source,ClaimsPrincipal caller)=>{
     if(string.IsNullOrWhiteSpace(payload.Name)||payload.Volume<=0||payload.Dosage<0||payload.Dosage>100)
         return Results.BadRequest(new{error="Check project name, volume and dosage."});
@@ -99,10 +99,16 @@ projects.MapPut("/{id:long}/request",async(long id,NewProjectRequest payload,Db 
     await tx.CommitAsync();return Results.Ok(new{id});
 }).RequireAuthorization(p=>p.RequireRole("Sales"));
 projects.MapPut("/{id:long}/allocation",async (long id,AllocationRequest payload,Db source,ClaimsPrincipal caller)=>{
-    if(payload.EvaluatorId is null)return Results.BadRequest(new{error="Evaluator is required."});
+    if(payload.ProjectManagerId is null || payload.EvaluatorId is null || payload.ShipperId is null || payload.Cost is <0)
+        return Results.BadRequest(new{error="Select a manager, evaluator and shipper. Cost cannot be negative."});
     await using var db=await source.Open();await using var tx=await db.BeginTransactionAsync();
 
-    if(await db.ExecuteAsync("UPDATE projects SET approved=false,deadline=cast(@deadline as date),project_manager_id=@ProjectManagerId WHERE id=@id AND status='New'",new{id,payload.ProjectManagerId,deadline=payload.InternalDeadline?.ToString("yyyy-MM-dd")},tx)==0) return Results.BadRequest(new{error="New projects only"});
+    var matching=await db.ExecuteScalarAsync<bool?>("select t.requires_perfumer from projects p join project_types t on t.id=p.project_type_id where p.id=@id and p.status='New' for update of p",new{id},tx);
+    if(matching is null)return Results.BadRequest(new{error="New projects only."});
+    if(matching.Value!=payload.PerfumerId.HasValue)return Results.BadRequest(new{error=matching.Value?"Choose a perfumer for Matching.":"Do not assign a perfumer for Collection."});
+    if(!await db.ExecuteScalarAsync<bool>("select exists(select 1 from users where id=@manager and is_active)",new{manager=payload.ProjectManagerId},tx))
+        return Results.BadRequest(new{error="Choose an active project manager."});
+    if(await db.ExecuteAsync("UPDATE projects SET approved=false,allocation_cost=@Cost,deadline=cast(@deadline as date),project_manager_id=@ProjectManagerId WHERE id=@id AND status='New'",new{id,payload.ProjectManagerId,payload.Cost,deadline=payload.InternalDeadline?.ToString("yyyy-MM-dd")},tx)==0) return Results.BadRequest(new{error="New projects only"});
     await db.ExecuteAsync("DELETE FROM project_resources WHERE project_id=@id",new{id},tx);
     foreach(var (role,userId) in new[]{("Evaluator",payload.EvaluatorId),("Perfumer",payload.PerfumerId),("Shipper",payload.ShipperId)}) {
        if(userId is null)continue;
@@ -156,7 +162,7 @@ app.MapPost("/api/messages/batch",async(long[] ids,bool archive,Db source,Claims
 app.MapGet("/api/service-projects",async(Db source)=>{
  await using var db=await source.Open();
  return Results.Ok(await db.QueryAsync("""
- select p.id,p.name,p.status,p.outcome,p.dosage,p.volume,p.customer_id,p.application_id,p.project_type_id,p.description,c.code as customer_code,
+ select p.id,p.name,p.status,p.approved,p.outcome,p.dosage,p.volume,p.customer_id,p.application_id,p.project_type_id,p.description,c.code as customer_code,
  (select name from project_types where id=p.project_type_id) as project_type,
  (select u.display_name from project_events e join users u on u.id=e.actor_user_id
  where e.project_id=p.id and e.event_type='ProjectCreated' order by e.id limit 1) as entered_by,p.deadline::text as internal_date,
@@ -185,7 +191,7 @@ app.MapGet("/api/collection",async(Db source,string? query)=>{
 projects.MapGet("/{id:long}/work",async(long id,Db source,ClaimsPrincipal u)=>{
  await using var db=await source.Open();
  var json=await db.ExecuteScalarAsync<string>("""
- select json_build_object('manager',p.project_manager_id,'details',p.request_data,'approved',p.approved,'matching',t.requires_perfumer,'status',p.status,'outcome',p.outcome,
+ select json_build_object('allocationCost',p.allocation_cost,'internalDeadline',p.deadline,'manager',p.project_manager_id,'details',p.request_data,'approved',p.approved,'matching',t.requires_perfumer,'status',p.status,'outcome',p.outcome,
  'team',(select json_agg(r) from project_resources r where project_id=p.id),
  'formulas',(select json_agg(f) from (select id,name,status,review,feedback,comment,final_code,regulatory,sds,
  case when @technical then (select json_agg(i) from formula_items i where i.formula_id=h.id) end as items
