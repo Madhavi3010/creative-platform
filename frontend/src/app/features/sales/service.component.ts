@@ -66,7 +66,7 @@ export class ServiceComponent{
  this.http.get<any>('/api/projects/'+r.id+'/work').subscribe({next:x=>{
  this.p=r;this.work=x;this.loadSheet();r.status=x.status;r.outcome=x.outcome;this.lookup=false;this.busy=false;
  this.draft=null;this.selected=x.items?.find((a:any)=>a.item.id===this.selected?.item.id)||x.items?.find((a:any)=>a.item.shipping==='Shipped')||x.items?.[0];
- if(!refresh){this.message='';this.tab='Project';this.sub='Details';this.outcome='';this.history=false}
+ if(!refresh){this.message='';this.tab=x.items?.some((a:any)=>a.item.status==='Submitted')?'Submissions':'Project';this.sub='Details';this.outcome='';this.history=false}
  },error:()=>{this.busy=false;this.error='Cannot open this project.'}})
  }
  router=inject(Router);
