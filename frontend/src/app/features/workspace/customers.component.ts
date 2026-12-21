@@ -1,11 +1,14 @@
 import {excel} from '../../core/export';
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute,RouterLink} from '@angular/router';
 import {Workspace} from '../../core/workspace';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'customers.html'})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.Eager,
+ templateUrl: 'customers.html'
+})
 export class CustomersComponent {
  w=inject(Workspace);http=this.w.http;url='/api/customers';
  rows:any[]=[];c:any;edit=false;q='';by='Customer Name';msg='';busy=false;

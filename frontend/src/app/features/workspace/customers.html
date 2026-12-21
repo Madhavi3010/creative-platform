@@ -1,19 +1,65 @@
 <div class="lead"><div><a routerLink="/maintenance">Maintenance</a><h1>Customer master</h1></div>
-<div class="actions" *ngIf="!edit"><a routerLink="/notes" class="btn outline">Notes</a>
-<button class="btn outline" *ngIf="w.can('Customer.Export')" (click)="export()">Excel Export</button>
-<button class="btn outline" *ngIf="c?.active&&w.can('Customer.Delete')" (click)="remove()">Delete</button>
-<ng-container *ngIf="w.can('Customer.Edit')"><button class="btn outline" *ngIf="c" (click)="start(true)">Copy</button><button class="btn outline" *ngIf="c?.active" (click)="edit=true">Edit</button><button class="btn primary" (click)="start()">＋ Add</button></ng-container></div></div>
-<p role="status">{{msg}}</p>
-<section class="panel" *ngIf="!edit"><div class="fields"><label>Filter by<select [(ngModel)]="by"><option *ngFor="let k of cols">{{k}}</option></select></label><input type="search" placeholder="Search customers" [(ngModel)]="q"></div>
-<div class="table-wrap records"><table><thead><tr><th *ngFor="let k of cols">{{k}}</th><th>Status</th></tr></thead><tbody>
-<tr *ngFor="let r of visible()" [class.chosen]="c?.id===r.id" (click)="open(r)" tabindex="0" (keydown.enter)="open(r)"><td *ngFor="let v of values(r)">{{v}}</td><td>{{r.active?'Active':'Inactive'}}</td></tr></tbody></table></div></section>
-<section class="panel" *ngIf="c"><div class="panel-head"><h2>{{c.code||'Code assigned on save'}}</h2><div class="actions" *ngIf="edit"><button class="btn outline" (click)="load(c.id)">Cancel</button><button class="btn primary" [disabled]="busy||!c.name.trim()" (click)="save()">Save customer</button></div></div>
-<fieldset [disabled]="!edit" class="fields"><label>Customer name *<input [(ngModel)]="c.name"></label><label>Short name<input [(ngModel)]="c.profile.short"></label></fieldset>
-<div class="actions tabs"><button *ngFor="let name of tabs;index as i" class="btn" [class.outline]="tab!==i" (click)="tab=i">{{name}}</button></div>
-<fieldset [disabled]="!edit">
-<div class="fields" *ngIf="!tab"><label *ngFor="let k of address">{{k}}<input [(ngModel)]="c.profile[k]"></label><label class="check"><input type="checkbox" [(ngModel)]="c.profile.exclusive">Exclusive?</label></div>
-<ng-container *ngIf="tab"><div class="fields panel" *ngFor="let row of list;index as i">
-<label *ngFor="let k of tab===1?locationFields:contact">{{k}}<input [(ngModel)]="row[k]"></label>
-<button class="btn outline" *ngIf="edit" (click)="list.splice(i,1)">Remove</button></div>
-<p *ngIf="!list.length">No entries yet.</p><button *ngIf="edit" class="btn outline" (click)="list.push({})">Add {{tab===1?'location':'contact'}}</button></ng-container></fieldset>
-<p class="muted" *ngIf="c.id">Created {{c.created_at|date:'medium'}} {{c.creator}} · Last updated {{c.updated_at|date:'medium'}} {{c.editor}}</p></section>
+@if (!edit) {
+  <div class="actions"><a routerLink="/notes" class="btn outline">Notes</a>
+  @if (w.can('Customer.Export')) {
+    <button class="btn outline" (click)="export()">Excel Export</button>
+  }
+  @if (c?.active&&w.can('Customer.Delete')) {
+    <button class="btn outline" (click)="remove()">Delete</button>
+  }
+  @if (w.can('Customer.Edit')) {
+    @if (c) {
+      <button class="btn outline" (click)="start(true)">Copy</button>
+      }@if (c?.active) {
+      <button class="btn outline" (click)="edit=true">Edit</button>
+      }<button class="btn primary" (click)="start()">＋ Add</button>
+    }</div>
+  }</div>
+  <p role="status">{{msg}}</p>
+  @if (!edit) {
+    <section class="panel"><div class="fields"><label>Filter by<select [(ngModel)]="by">@for (k of cols; track k) {
+      <option>{{k}}</option>
+      }</select></label><input type="search" placeholder="Search customers" [(ngModel)]="q"></div>
+      <div class="table-wrap records"><table><thead><tr>@for (k of cols; track k) {
+        <th>{{k}}</th>
+        }<th>Status</th></tr></thead><tbody>
+        @for (r of visible(); track r) {
+          <tr [class.chosen]="c?.id===r.id" (click)="open(r)" tabindex="0" (keydown.enter)="open(r)">@for (v of values(r); track $index) {
+            <td>{{v}}</td>
+            }<td>{{r.active?'Active':'Inactive'}}</td></tr>
+          }</tbody></table></div></section>
+        }
+        @if (c) {
+          <section class="panel"><div class="panel-head"><h2>{{c.code||'Code assigned on save'}}</h2>@if (edit) {
+          <div class="actions"><button class="btn outline" (click)="load(c.id)">Cancel</button><button class="btn primary" [disabled]="busy||!c.name.trim()" (click)="save()">Save customer</button></div>
+        }</div>
+        <fieldset [disabled]="!edit" class="fields"><label>Customer name *<input [(ngModel)]="c.name"></label><label>Short name<input [(ngModel)]="c.profile.short"></label></fieldset>
+        <div class="actions tabs">@for (name of tabs; track name; let i = $index) {
+          <button class="btn" [class.outline]="tab!==i" (click)="tab=i">{{name}}</button>
+        }</div>
+        <fieldset [disabled]="!edit">
+          @if (!tab) {
+            <div class="fields">@for (k of address; track k) {
+              <label>{{k}}<input [(ngModel)]="c.profile[k]"></label>
+              }<label class="check"><input type="checkbox" [(ngModel)]="c.profile.exclusive">Exclusive?</label></div>
+            }
+            @if (tab) {
+              @for (row of list; track row; let i = $index) {
+                <div class="fields panel">
+                  @for (k of tab===1?locationFields:contact; track k) {
+                    <label>{{k}}<input [(ngModel)]="row[k]"></label>
+                  }
+                  @if (edit) {
+                    <button class="btn outline" (click)="list.splice(i,1)">Remove</button>
+                  }</div>
+                }
+                @if (!list.length) {
+                  <p>No entries yet.</p>
+                  }@if (edit) {
+                  <button class="btn outline" (click)="list.push({})">Add {{tab===1?'location':'contact'}}</button>
+                }
+              }</fieldset>
+              @if (c.id) {
+                <p class="muted">Created {{c.created_at|date:'medium'}} {{c.creator}} · Last updated {{c.updated_at|date:'medium'}} {{c.editor}}</p>
+              }</section>
+            }

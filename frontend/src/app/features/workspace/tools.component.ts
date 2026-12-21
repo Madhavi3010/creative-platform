@@ -1,10 +1,13 @@
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute,RouterLink} from '@angular/router';
 import {Workspace} from '../../core/workspace';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'tools.html'})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.Eager,
+ templateUrl: 'tools.html'
+})
 export class ToolsComponent {
  w=inject(Workspace);http=this.w.http;
  page=inject(ActivatedRoute).snapshot.data['title'];

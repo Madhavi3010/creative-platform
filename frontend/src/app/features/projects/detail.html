@@ -1,70 +1,166 @@
 <div class="title-card"><div><div class="eyebrow">PRJ-{{id | number:"3.0-0"}} · {{p.customerName}} / {{p.projectType}} · #{{id}}</div><h1>{{p.name}}</h1>{{p.description}}</div><span class="status">{{w.status}} {{w.outcome}}</span></div>
-<a class="btn primary" *ngIf="auth.hasRole('Evaluator') && !w.matching" [routerLink]="['/projects',id,'evaluation']">Open evaluation</a>
-<details class="panel" *ngIf="w.details"><summary>Request details</summary><div class="fields"><div *ngFor="let x of w.details|keyvalue"><small>{{x.key}}</small><p>{{x.value}}</p></div></div></details>
-<div class="alert" *ngIf="error" role="alert">{{error}}</div>
-<section class="panel" *ngIf="w.status==='New'">
-<h2>{{w.approved?'Approved':'Awaiting Admin approval'}}</h2>
-<p *ngFor="let r of w.team">{{r.role}} · User #{{r.user_id}}</p>
-<div class="actions">
-<a class="btn outline" *ngIf="auth.hasRole('Admin')" [routerLink]="['/projects',id,'allocation']">Update</a>
-<button *ngIf="auth.hasRole('Admin') && !w.approved" (click)="run('approve')">Approve allocation</button>
-<button *ngIf="auth.hasRole('Evaluator') && w.approved" (click)="run('start')">Start project</button></div></section>
-<ng-container *ngIf="w.status==='Open'">
-<section class="panel" *ngIf="w.matching && auth.hasRole('Perfumer')">
-<h2>New formula or revision</h2>
-<div class="form-grid"><label>Name<input [(ngModel)]="d.name"></label><label>Cost book<select [(ngModel)]="d.book"><option *ngFor="let b of refs.books" [ngValue]="b.id">{{b.name}}</option></select></label></div>
-<p><button *ngFor="let t of ['Ingredients','Regulatory','SDS']" class="btn" [class.outline]="tab!==t" (click)="tab=t">{{t}}</button></p>
-<div *ngIf="tab==='Ingredients'">
-<div class="form-grid" *ngFor="let i of d.items;index as n">
-<select aria-label="Ingredient" [(ngModel)]="i.ingredient"><option *ngFor="let x of refs.ingredients" [ngValue]="x.id">{{x.name}}</option></select>
-<label>Percent<input type="number" [(ngModel)]="i.percent"><button class="text-btn" (click)="d.items.splice(n,1)">Remove</button></label></div>
-<button class="btn outline" (click)="d.items.push({})">Add ingredient</button> Total {{total()}}%
-</div>
-<label *ngIf="tab==='Regulatory'">Regulatory notes<textarea [(ngModel)]="d.regulatory"></textarea></label>
-<label *ngIf="tab==='SDS'">Safety data sheet reference or notes<textarea [(ngModel)]="d.sds"></textarea></label>
-<button (click)="run('draft')">Save draft</button></section>
-<section class="panel" *ngIf="auth.hasRole('Evaluator','Perfumer')">
-<h2>{{w.matching?'Formula review':'Collection'}}</h2>
-<article *ngFor="let f of w.formulas" class="message">
-<b>{{f.name}} · {{f.final_code}} · {{f.status}}</b>
-<p *ngIf="w.matching">{{f.review}} {{f.comment}} {{f.feedback}}</p>
-<details><summary>Composition, Regulatory and SDS</summary><p *ngFor="let i of f.items">Ingredient #{{i.ingredient_id}} · {{i.percent}}%</p>Regulatory — {{f.regulatory}}<br>SDS — {{f.sds}}</details>
-<ng-container *ngIf="w.matching && auth.hasRole('Perfumer')">
-<div *ngIf="f.status==='Draft'"><input placeholder="Final code" [(ngModel)]="d.code"><button (click)="run('finalize',f.id)">Finalize</button></div>
-<div *ngIf="f.status==='Finalized'"><input placeholder="Comment" [(ngModel)]="d.comment"><button (click)="run('send',f.id)">Send to evaluator</button></div></ng-container>
-<div *ngIf="auth.hasRole('Evaluator') && f.status==='Sent' && f.review==='Pending'">
-<input placeholder="Feedback for perfumer" [(ngModel)]="d.feedback"><button (click)="run('accept',f.id)">Approve</button><button (click)="run('correct',f.id)">Request correction</button></div>
-<button *ngIf="auth.hasRole('Evaluator') && w.matching && f.review==='Approved'" (click)="d.selected=f.id">Select #{{f.id}}</button>
-</article>
-<div *ngIf="d.selected" class="form-grid">
-<label>Client name for formula #{{d.selected}}<input [(ngModel)]="d.name"></label>
-<label>Pricing<select [(ngModel)]="d.pricing"><option>Manual</option><option>Cost</option></select></label>
-<ng-container *ngIf="d.pricing==='Manual'"><label>Quote<input type="number" [(ngModel)]="d.quote"></label></ng-container>
-<ng-container *ngIf="d.pricing==='Cost'"><label>Quote markup %<input type="number" [(ngModel)]="d.quoteMarkup"></label></ng-container>
-<button (click)="run('select',d.selected)">Create submission</button></div>
-<button *ngIf="auth.hasRole('Evaluator') && w.matching && w.items" (click)="run('release')">Submit project for shipping</button>
-</section></ng-container>
-<section class="panel" *ngFor="let r of w.items">
-<h2>{{r.item.name}} · {{r.item.status}} · {{r.item.shipping}} · {{r.item.result}}</h2>
-<p>Quote {{r.item.quote}} · Selling {{r.item.selling ?? '—'}} · {{r.shipment?.courier}} {{r.shipment?.docket}}</p>
-<div *ngIf="auth.hasRole('Shipper')"><section class="panel" *ngFor="let req of r.requests">
-<h2>Sales sample request #{{req.id}}</h2><p>{{req.quantity}} {{req.unit}} · {{req.notes}}</p>
-<p>Ingredient code {{req.print_code?'Yes':'No'}} · Ingredient name {{req.print_name?'Yes':'No'}} · Project details {{req.print_project?'Yes':'No'}}</p>
-<p>{{req.sort_by}} · {{req.direction}}</p><p *ngIf="req.received_at">Acknowledged</p>
-<button *ngIf="!req.received_at&&w.status==='Open'" (click)="d.requestId=req.id;d.quantity=req.quantity;d.unit=req.unit;d.notes=req.notes;d.printCode=req.print_code;d.printName=req.print_name;run('acknowledge',r.item.id)">Acknowledge and fill sample details</button>
-</section></div>
-<ng-container *ngIf="w.status==='Open'">
-<button *ngIf="auth.hasRole('Evaluator') && w.matching && r.item.status==='Draft'" (click)="run('submit',r.item.id)">Submit item</button>
-<div class="form-grid" *ngIf="auth.hasRole('Shipper') && r.item.shipping==='Requested' && !r.sample">
-<label>Quantity<input type="number" [(ngModel)]="d.quantity"></label><label>Unit<input [(ngModel)]="d.unit"></label><label>Instructions<textarea [(ngModel)]="d.notes"></textarea></label>
-<label><input type="checkbox" [(ngModel)]="d.printCode">Print code <input type="checkbox" [(ngModel)]="d.printName">Print name</label>
-<button (click)="run('request',r.item.id)">Request sample</button></div>
-<p *ngIf="r.sample">Sample {{r.sample.status}} · {{r.sample.quantity}} {{r.sample.unit}} requested · {{r.sample.made}} made · {{r.sample.notes}}</p>
-<div *ngIf="auth.hasRole('Sampler') && r.sample?.status==='Open'"><input type="number" placeholder="Quantity made" [(ngModel)]="d.made"><button (click)="run('make',r.item.id)">Close sample</button></div>
-<div *ngIf="auth.hasRole('Shipper') && r.sample?.status==='Closed'">
-<button class="btn outline" *ngFor="let t of ['Sample Letter','Internal','With Price','Without Price']" (click)="print(r,t)">Print {{t}}</button>
-<div class="form-grid" *ngIf="!r.shipment"><label>Docket<input [(ngModel)]="d.docket"></label><label>Courier<input [(ngModel)]="d.courier"></label><label>Dispatch date<input type="date" [(ngModel)]="d.date"></label><button (click)="run('dispatch',r.item.id)">Close shipment</button></div></div>
-</ng-container></section>
-<a *ngIf="auth.hasRole('Sales')" class="btn primary" routerLink="/customer-service" [queryParams]="{project:id}">Customer Service · Feedback and closure</a>
-<section class="panel"><h2>Project history</h2><p *ngFor="let e of w.events">{{e.created_at | date:'medium'}} · {{e.event_type}} · User #{{e.actor_user_id}}</p></section>
-<div id="paper" *ngIf="printRow"><h1>{{printType}}</h1><p>{{p.customerName}} · {{p.name}}</p><h2>{{printRow.item.name}}</h2><p>{{printRow.sample.made}} {{printRow.sample.unit}}</p><p *ngIf="printType==='With Price'">Price {{printRow.item.quote}}</p><p *ngIf="printType==='Internal'">Formula #{{printRow.item.formula_id}} · {{printRow.sample.notes}}</p><p *ngIf="printType==='Sample Letter'">Please find the enclosed sample for evaluation. We welcome your feedback.</p></div>
+@if (auth.hasRole('Evaluator') && !w.matching) {
+  <a class="btn primary" [routerLink]="['/projects',id,'evaluation']">Open evaluation</a>
+}
+@if (w.details) {
+  <details class="panel"><summary>Request details</summary><div class="fields">@for (x of w.details|keyvalue; track x) {
+  <div><small>{{x.key}}</small><p>{{x.value}}</p></div>
+}</div></details>
+}
+@if (error) {
+  <div class="alert" role="alert">{{error}}</div>
+}
+@if (w.status==='New') {
+  <section class="panel">
+    <h2>{{w.approved?'Approved':'Awaiting Admin approval'}}</h2>
+    @for (r of w.team; track r) {
+      <p>{{r.role}} · User #{{r.user_id}}</p>
+    }
+    <div class="actions">
+      @if (auth.hasRole('Admin')) {
+        <a class="btn outline" [routerLink]="['/projects',id,'allocation']">Update</a>
+      }
+      @if (auth.hasRole('Admin') && !w.approved) {
+        <button (click)="run('approve')">Approve allocation</button>
+      }
+      @if (auth.hasRole('Evaluator') && w.approved) {
+        <button (click)="run('start')">Start project</button>
+      }</div></section>
+    }
+    @if (w.status==='Open') {
+      @if (w.matching && auth.hasRole('Perfumer')) {
+        <section class="panel">
+          <h2>New formula or revision</h2>
+          <div class="form-grid"><label>Name<input [(ngModel)]="d.name"></label><label>Cost book<select [(ngModel)]="d.book">@for (b of refs.books; track b) {
+          <option [ngValue]="b.id">{{b.name}}</option>
+        }</select></label></div>
+        <p>@for (t of ['Ingredients','Regulatory','SDS']; track t) {
+          <button class="btn" [class.outline]="tab!==t" (click)="tab=t">{{t}}</button>
+        }</p>
+        @if (tab==='Ingredients') {
+          <div>
+            @for (i of d.items; track i; let n = $index) {
+              <div class="form-grid">
+                <select aria-label="Ingredient" [(ngModel)]="i.ingredient">@for (x of refs.ingredients; track x) {
+                  <option [ngValue]="x.id">{{x.name}}</option>
+                }</select>
+                <label>Percent<input type="number" [(ngModel)]="i.percent"><button class="text-btn" (click)="d.items.splice(n,1)">Remove</button></label></div>
+              }
+              <button class="btn outline" (click)="d.items.push({})">Add ingredient</button> Total {{total()}}%
+            </div>
+          }
+          @if (tab==='Regulatory') {
+            <label>Regulatory notes<textarea [(ngModel)]="d.regulatory"></textarea></label>
+          }
+          @if (tab==='SDS') {
+            <label>Safety data sheet reference or notes<textarea [(ngModel)]="d.sds"></textarea></label>
+          }
+          <button (click)="run('draft')">Save draft</button></section>
+        }
+        @if (auth.hasRole('Evaluator','Perfumer')) {
+          <section class="panel">
+            <h2>{{w.matching?'Formula review':'Collection'}}</h2>
+            @for (f of w.formulas; track f) {
+              <article class="message">
+                <b>{{f.name}} · {{f.final_code}} · {{f.status}}</b>
+                @if (w.matching) {
+                  <p>{{f.review}} {{f.comment}} {{f.feedback}}</p>
+                }
+                <details><summary>Composition, Regulatory and SDS</summary>@for (i of f.items; track i) {
+                <p>Ingredient #{{i.ingredient_id}} · {{i.percent}}%</p>
+                }Regulatory — {{f.regulatory}}<br>SDS — {{f.sds}}</details>
+                @if (w.matching && auth.hasRole('Perfumer')) {
+                  @if (f.status==='Draft') {
+                    <div><input placeholder="Final code" [(ngModel)]="d.code"><button (click)="run('finalize',f.id)">Finalize</button></div>
+                  }
+                  @if (f.status==='Finalized') {
+                    <div><input placeholder="Comment" [(ngModel)]="d.comment"><button (click)="run('send',f.id)">Send to evaluator</button></div>
+                  }
+                }
+                @if (auth.hasRole('Evaluator') && f.status==='Sent' && f.review==='Pending') {
+                  <div>
+                    <input placeholder="Feedback for perfumer" [(ngModel)]="d.feedback"><button (click)="run('accept',f.id)">Approve</button><button (click)="run('correct',f.id)">Request correction</button></div>
+                  }
+                  @if (auth.hasRole('Evaluator') && w.matching && f.review==='Approved') {
+                    <button (click)="d.selected=f.id">Select #{{f.id}}</button>
+                  }
+                </article>
+              }
+              @if (d.selected) {
+                <div class="form-grid">
+                  <label>Client name for formula #{{d.selected}}<input [(ngModel)]="d.name"></label>
+                  <label>Pricing<select [(ngModel)]="d.pricing"><option>Manual</option><option>Cost</option></select></label>
+                  @if (d.pricing==='Manual') {
+                    <label>Quote<input type="number" [(ngModel)]="d.quote"></label>
+                  }
+                  @if (d.pricing==='Cost') {
+                    <label>Quote markup %<input type="number" [(ngModel)]="d.quoteMarkup"></label>
+                  }
+                  <button (click)="run('select',d.selected)">Create submission</button></div>
+                }
+                @if (auth.hasRole('Evaluator') && w.matching && w.items) {
+                  <button (click)="run('release')">Submit project for shipping</button>
+                }
+              </section>
+            }
+          }
+          @for (r of w.items; track r) {
+            <section class="panel">
+              <h2>{{r.item.name}} · {{r.item.status}} · {{r.item.shipping}} · {{r.item.result}}</h2>
+              <p>Quote {{r.item.quote}} · Selling {{r.item.selling ?? '—'}} · {{r.shipment?.courier}} {{r.shipment?.docket}}</p>
+              @if (auth.hasRole('Shipper')) {
+                <div>@for (req of r.requests; track req) {
+                  <section class="panel">
+                    <h2>Sales sample request #{{req.id}}</h2><p>{{req.quantity}} {{req.unit}} · {{req.notes}}</p>
+                    <p>Ingredient code {{req.print_code?'Yes':'No'}} · Ingredient name {{req.print_name?'Yes':'No'}} · Project details {{req.print_project?'Yes':'No'}}</p>
+                    <p>{{req.sort_by}} · {{req.direction}}</p>@if (req.received_at) {
+                    <p>Acknowledged</p>
+                  }
+                  @if (!req.received_at&&w.status==='Open') {
+                    <button (click)="d.requestId=req.id;d.quantity=req.quantity;d.unit=req.unit;d.notes=req.notes;d.printCode=req.print_code;d.printName=req.print_name;run('acknowledge',r.item.id)">Acknowledge and fill sample details</button>
+                  }
+                </section>
+              }</div>
+            }
+            @if (w.status==='Open') {
+              @if (auth.hasRole('Evaluator') && w.matching && r.item.status==='Draft') {
+                <button (click)="run('submit',r.item.id)">Submit item</button>
+              }
+              @if (auth.hasRole('Shipper') && r.item.shipping==='Requested' && !r.sample) {
+                <div class="form-grid">
+                  <label>Quantity<input type="number" [(ngModel)]="d.quantity"></label><label>Unit<input [(ngModel)]="d.unit"></label><label>Instructions<textarea [(ngModel)]="d.notes"></textarea></label>
+                  <label><input type="checkbox" [(ngModel)]="d.printCode">Print code <input type="checkbox" [(ngModel)]="d.printName">Print name</label>
+                  <button (click)="run('request',r.item.id)">Request sample</button></div>
+                }
+                @if (r.sample) {
+                  <p>Sample {{r.sample.status}} · {{r.sample.quantity}} {{r.sample.unit}} requested · {{r.sample.made}} made · {{r.sample.notes}}</p>
+                }
+                @if (auth.hasRole('Sampler') && r.sample?.status==='Open') {
+                  <div><input type="number" placeholder="Quantity made" [(ngModel)]="d.made"><button (click)="run('make',r.item.id)">Close sample</button></div>
+                }
+                @if (auth.hasRole('Shipper') && r.sample?.status==='Closed') {
+                  <div>
+                    @for (t of ['Sample Letter','Internal','With Price','Without Price']; track t) {
+                      <button class="btn outline" (click)="print(r,t)">Print {{t}}</button>
+                    }
+                    @if (!r.shipment) {
+                      <div class="form-grid"><label>Docket<input [(ngModel)]="d.docket"></label><label>Courier<input [(ngModel)]="d.courier"></label><label>Dispatch date<input type="date" [(ngModel)]="d.date"></label><button (click)="run('dispatch',r.item.id)">Close shipment</button></div>
+                    }</div>
+                  }
+                }</section>
+              }
+              @if (auth.hasRole('Sales')) {
+                <a class="btn primary" routerLink="/customer-service" [queryParams]="{project:id}">Customer Service · Feedback and closure</a>
+              }
+              <section class="panel"><h2>Project history</h2>@for (e of w.events; track e) {
+              <p>{{e.created_at | date:'medium'}} · {{e.event_type}} · User #{{e.actor_user_id}}</p>
+            }</section>
+            @if (printRow) {
+              <div id="paper"><h1>{{printType}}</h1><p>{{p.customerName}} · {{p.name}}</p><h2>{{printRow.item.name}}</h2><p>{{printRow.sample.made}} {{printRow.sample.unit}}</p>@if (printType==='With Price') {
+              <p>Price {{printRow.item.quote}}</p>
+              }@if (printType==='Internal') {
+              <p>Formula #{{printRow.item.formula_id}} · {{printRow.sample.notes}}</p>
+              }@if (printType==='Sample Letter') {
+              <p>Please find the enclosed sample for evaluation. We welcome your feedback.</p>
+            }</div>
+          }

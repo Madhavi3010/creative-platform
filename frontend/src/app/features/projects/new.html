@@ -1,23 +1,41 @@
 <div class="lead"><div><h1>{{editId?'Edit Project':'New Project'}}</h1><p>{{editId?'Saving requires new Admin approval':'Project code assigned on save'}} · {{w.auth.user()?.displayName}}</p></div><span class="pill" data-status="New">New</span></div>
-<div class="tabs actions"><button class="btn" *ngFor="let t of tabs;index as i" [class.outline]="i!==tab" (click)="tab=i">{{t}}</button></div>
+<div class="tabs actions">@for (t of tabs; track t; let i = $index) {
+  <button class="btn" [class.outline]="i!==tab" (click)="tab=i">{{t}}</button>
+}</div>
 <form #form="ngForm" (ngSubmit)="form.valid && save()">
-<div [hidden]="tab!==0"><section class="panel"><h2>Project details</h2><div class="fields">
-<label>Project name *<input name="name" required [(ngModel)]="model.name"></label>
-<label>Project Type *<select name="type" required [(ngModel)]="model.projectTypeId"><option *ngFor="let t of refs.types" [ngValue]="t.id">{{t.name==='Collection'?'New Product Development':t.name}}</option></select></label>
-<label>Project Members *<select required name="member" [(ngModel)]="model.projectManagerId"><option *ngFor="let x of refs.people" [ngValue]="x.id">{{x.name}} · {{x.role}}</option></select></label>
-<label>Division<input name="division" [(ngModel)]="d.Division"></label>
-<label *ngFor="let k of ['Date of Brief','Deadline']">{{k}}<input type="date" [name]="k" [(ngModel)]="d[k]"></label>
+  <div [hidden]="tab!==0"><section class="panel"><h2>Project details</h2><div class="fields">
+  <label>Project name *<input name="name" required [(ngModel)]="model.name"></label>
+  <label>Project Type *<select name="type" required [(ngModel)]="model.projectTypeId">@for (t of refs.types; track t) {
+    <option [ngValue]="t.id">{{t.name==='Collection'?'New Product Development':t.name}}</option>
+  }</select></label>
+  <label>Project Members *<select required name="member" [(ngModel)]="model.projectManagerId">@for (x of refs.people; track x) {
+    <option [ngValue]="x.id">{{x.name}} · {{x.role}}</option>
+  }</select></label>
+  <label>Division<input name="division" [(ngModel)]="d.Division"></label>
+  @for (k of ['Date of Brief','Deadline']; track k) {
+    <label>{{k}}<input type="date" [name]="k" [(ngModel)]="d[k]"></label>
+  }
 </div></section>
 <section class="panel"><h2>Customer</h2><div class="fields">
-<label>Customer Name *<select required name="customer" [(ngModel)]="model.customerId" (ngModelChange)="choose()"><option *ngFor="let x of refs.customers" [ngValue]="x.id">{{x.name}}</option></select></label>
+<label>Customer Name *<select required name="customer" [(ngModel)]="model.customerId" (ngModelChange)="choose()">@for (x of refs.customers; track x) {
+  <option [ngValue]="x.id">{{x.name}}</option>
+}</select></label>
 <label>Customer Code<input readonly [value]="customer?.code||''"></label>
-<label>Client Location<select name="loc" [(ngModel)]="location" (ngModelChange)="d['End Use Country']=$event.Country"><option *ngFor="let x of customer?.profile?.locations" [ngValue]="x">{{x.Location}} · {{x.City}}</option></select></label>
+<label>Client Location<select name="loc" [(ngModel)]="location" (ngModelChange)="d['End Use Country']=$event.Country">@for (x of customer?.profile?.locations; track x) {
+  <option [ngValue]="x">{{x.Location}} · {{x.City}}</option>
+}</select></label>
 <label>End Use Country<input name="country" [(ngModel)]="d['End Use Country']"></label>
-<label>Contact Name<select name="contact" [(ngModel)]="contact"><option *ngFor="let x of customer?.profile?.contacts" [ngValue]="x">{{x.Name||x.name}}</option></select></label>
-<label *ngFor="let k of ['Job Title','Phone #','Mobile #','E-Mail']">{{k}}<input readonly [value]="contact?.[k]||location?.[k]||customer?.profile?.[k]||''"></label>
+<label>Contact Name<select name="contact" [(ngModel)]="contact">@for (x of customer?.profile?.contacts; track x) {
+  <option [ngValue]="x">{{x.Name||x.name}}</option>
+}</select></label>
+@for (k of ['Job Title','Phone #','Mobile #','E-Mail']; track k) {
+  <label>{{k}}<input readonly [value]="contact?.[k]||location?.[k]||customer?.profile?.[k]||''"></label>
+}
 </div></section>
 <section class="panel"><h2>Application & potential volume</h2><div class="fields">
-<label>Application *<select required name="app" [(ngModel)]="model.applicationId"><option *ngFor="let x of refs.applications" [ngValue]="x.id">{{x.name}}</option></select></label>
+<label>Application *<select required name="app" [(ngModel)]="model.applicationId">@for (x of refs.applications; track x) {
+  <option [ngValue]="x.id">{{x.name}}</option>
+}</select></label>
 <label>Dosage % *<input type="number" name="dose" required min="0" max="100" [(ngModel)]="model.dosage"></label>
 <label>Target Price - Min<input type="number" min="0" name="min" [(ngModel)]="d.min"></label>
 <label>Max<input type="number" min="0" name="max" [(ngModel)]="d.max"></label>
@@ -26,12 +44,20 @@
 <label>First Order amount<input readonly [value]="(model.volume*d.min||0)|number:'1.2-2'"></label>
 <label>Per Years<input type="number" min="0" name="year" [(ngModel)]="d.year"></label>
 <label>Annual amount<input readonly [value]="(d.year*d.min||0)|number:'1.2-2'"></label>
-<label *ngFor="let k of ['First Order Unit','Per Years Unit','Dosage Range / Ratio','Request #','Request Sample Type','Sample Quantity','Sample Unit','Send To','Base Type','Base Quantity','Base Unit','Base Dosage %','Benchmark','Target Consumer','Variants/Item','Others']">{{k}}<input [name]="k" [(ngModel)]="d[k]"></label>
+@for (k of ['First Order Unit','Per Years Unit','Dosage Range / Ratio','Request #','Request Sample Type','Sample Quantity','Sample Unit','Send To','Base Type','Base Quantity','Base Unit','Base Dosage %','Benchmark','Target Consumer','Variants/Item','Others']; track k) {
+  <label>{{k}}<input [name]="k" [(ngModel)]="d[k]"></label>
+}
 </div><p class="muted">Amounts use the minimum target price per selected unit.</p></section>
-<section class="panel"><h2>Sample</h2><div class="fields"><label class="check" *ngFor="let k of flags"><input type="checkbox" [name]="k" [(ngModel)]="d[k]">{{k}}</label></div>
-<div class="fields"><label *ngFor="let k of ['Client Sample Notes','Sample Notes','Stability Notes']">{{k}}<textarea [name]="k" [(ngModel)]="d[k]"></textarea></label></div></section></div>
+<section class="panel"><h2>Sample</h2><div class="fields">@for (k of flags; track k) {
+<label class="check"><input type="checkbox" [name]="k" [(ngModel)]="d[k]">{{k}}</label>
+}</div>
+<div class="fields">@for (k of ['Client Sample Notes','Sample Notes','Stability Notes']; track k) {
+  <label>{{k}}<textarea [name]="k" [(ngModel)]="d[k]"></textarea></label>
+}</div></section></div>
 <section class="panel" [hidden]="tab!==1"><label>Regulatory Requirements<textarea name="reg" [(ngModel)]="d.regulatory"></textarea></label><label>Application Type<input name="apptype" [(ngModel)]="d.applicationType"></label></section>
 <section class="panel" [hidden]="tab!==2"><label>Description<textarea rows="6" name="desc" [(ngModel)]="model.description"></textarea></label></section>
 <section class="panel" [hidden]="tab!==3">Only filenames are saved. File upload is pending.<input type="file" multiple (change)="file($event)"></section>
 <section class="panel" [hidden]="tab!==4">An administrator can assign resources after the project is saved.</section>
-<p class="alert" *ngIf="error">{{error}}</p><div class="actions"><a routerLink="/projects" class="btn outline">Cancel</a><button class="btn primary" [disabled]="!form.valid||busy">Save project</button></div></form>
+@if (error) {
+  <p class="alert">{{error}}</p>
+  }<div class="actions"><a routerLink="/projects" class="btn outline">Cancel</a><button class="btn primary" [disabled]="!form.valid||busy">Save project</button></div></form>

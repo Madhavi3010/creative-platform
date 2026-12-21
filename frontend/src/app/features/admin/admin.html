@@ -1,40 +1,71 @@
-<ng-container *ngIf="home;else manager">
-<div class="lead"><div><div class="eyebrow">ADMINISTRATION</div><h1>Welcome, {{w.auth.user()?.displayName}}</h1></div>
-<a class="btn primary" routerLink="/projects">Project Manager →</a></div>
-<p class="alert" *ngIf="error">{{error}}</p>
-<div class="overview-row">
-<section class="panel worklist"><div class="panel-head"><h2>Awaiting approval</h2><a routerLink="/projects">View new projects →</a></div>
-<div class="table-wrap"><table><thead><tr><th>Project</th><th>Customer</th><th>Client deadline</th><th></th></tr></thead>
-<tbody><tr *ngFor="let row of pending"><td><a [routerLink]="['/projects',row.id]">{{row.name}}</a></td><td>{{row.customer}}</td><td>{{(row.client_date|date:'dd MMM y')||'—'}}</td><td><a class="review" [routerLink]="['/projects',row.id,'allocation']">Review</a></td></tr></tbody></table></div>
-<p class="empty" *ngIf="!pending.length">{{loading?'Loading…':error?'Data unavailable':'No projects awaiting approval.'}}</p>
-</section>
-<section class="panel pipeline"><h2>Project status</h2><div class="count-total"><b>{{loading||error?'–':rows.length}}</b> total projects</div>
-<div class="distribution"><i *ngFor="let s of stages" [style.width.%]="100*count(s)/(rows.length||1)"></i></div>
-<a *ngFor="let s of stages" routerLink="/projects" [queryParams]="{status:s}"><i></i>{{s}}<b>{{count(s)}}</b></a></section>
+@if (home) {
+  <div class="lead"><div><div class="eyebrow">ADMINISTRATION</div><h1>Welcome, {{w.auth.user()?.displayName}}</h1></div>
+  <a class="btn primary" routerLink="/projects">Project Manager →</a></div>
+  @if (error) {
+    <p class="alert">{{error}}</p>
+  }
+  <div class="overview-row">
+    <section class="panel worklist"><div class="panel-head"><h2>Awaiting approval</h2><a routerLink="/projects">View new projects →</a></div>
+    <div class="table-wrap"><table><thead><tr><th>Project</th><th>Customer</th><th>Client deadline</th><th></th></tr></thead>
+    <tbody>@for (row of pending; track row) {
+      <tr><td><a [routerLink]="['/projects',row.id]">{{row.name}}</a></td><td>{{row.customer}}</td><td>{{(row.client_date|date:'dd MMM y')||'—'}}</td><td><a class="review" [routerLink]="['/projects',row.id,'allocation']">Review</a></td></tr>
+    }</tbody></table></div>
+    @if (!pending.length) {
+      <p class="empty">{{loading?'Loading…':error?'Data unavailable':'No projects awaiting approval.'}}</p>
+    }
+  </section>
+  <section class="panel pipeline"><h2>Project status</h2><div class="count-total"><b>{{loading||error?'–':rows.length}}</b> total projects</div>
+  <div class="distribution">@for (s of stages; track s) {
+    <i [style.width.%]="100*count(s)/(rows.length||1)"></i>
+  }</div>
+  @for (s of stages; track s) {
+    <a routerLink="/projects" [queryParams]="{status:s}"><i></i>{{s}}<b>{{count(s)}}</b></a>
+  }</section>
 </div>
 <h2 class="module-heading">All modules</h2>
 <section class="modules">
-<ng-container *ngFor="let m of modules;index as i">
-<a [routerLink]="m[1]||null" [class.planned]="!m[1]" [attr.aria-disabled]="!m[1]">
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="m[2]"/></svg>
-<span *ngIf="i<2">{{i?w.pending:w.unread}} {{i?'pending':'unread'}}</span>
-<span *ngIf="!m[1]">Planned</span><b>{{m[0]}}</b></a></ng-container>
-</section></ng-container>
-<ng-template #manager>
-<div class="lead"><div><div class="eyebrow">ADMINISTRATION / PROJECTS</div><h1>{{purpose}}</h1><p>Double-click a project to view its details.</p></div><a routerLink="/projects/new" class="btn primary">＋ New Project</a></div>
-<section class="panel">
-<div class="panel-head"><h2>{{visible().length}} projects</h2><div class="actions">
-<button class="btn outline" (click)="load()">Refresh</button><button class="btn outline" (click)="export()">Excel Export</button><a class="btn outline" routerLink="/notes">Notes</a>
-<button class="btn outline" [disabled]="!choice" (click)="open(choice)">View</button>
-<button class="btn primary" title="Update" [disabled]="choice?.status!=='New'" (click)="open(choice,true)">Update</button></div></div>
-<div class="fields">
-<label>Filter By<select [(ngModel)]="key" (change)="select()"><option *ngFor="let k of columns">{{k}}</option></select></label>
-<label>{{key}}<input type="search" [(ngModel)]="q" (input)="select()" (keyup.enter)="open(visible()[0])"></label>
-<label>Status<select [(ngModel)]="status" (change)="select()"><option *ngFor="let s of ['All','New','Open','Closed']">{{s}}</option></select></label>
-<label>Division<select [(ngModel)]="division" (change)="select()"><option value="">All</option><option *ngFor="let d of divisions">{{d}}</option></select></label></div>
-<div class="table-wrap records"><table><thead><tr><th *ngFor="let col of columns">{{col}}</th></tr></thead>
-<tbody><tr *ngFor="let r of visible()" tabindex="0" (click)="choice=r" (dblclick)="open(r)" (keydown.enter)="open(r)" [class.chosen]="choice===r"><td *ngFor="let v of cells(r)">{{v}}</td></tr></tbody></table></div>
-<div *ngIf="loading||error||!visible().length" class="empty">{{error||(loading?'Loading projects…':'No matching projects')}}</div></section>
-<section class="panel" *ngIf="choice"><div class="lead"><div><h2>{{choice.name}}</h2><p>{{choice.customer}} · {{choice.project_type==='Collection'?'New Product Development':choice.project_type}}</p></div><a routerLink="/customer-service" [queryParams]="{project:choice.id}" class="btn outline">Customer Service</a></div>
-<div class="fields"><label>Entered by<p>{{choice.entered_by||'—'}}</p></label><label>Application<p>{{choice.application}}</p></label><label>Client deadline<p>{{(choice.client_date|date:'dd/MM/yyyy')||'—'}}</p></label><label>Internal deadline<p>{{(choice.internal_date|date:'dd/MM/yyyy')||'—'}}</p></label></div></section>
-</ng-template>
+  @for (m of modules; track m; let i = $index) {
+    <a [routerLink]="m[1]||null" [class.planned]="!m[1]" [attr.aria-disabled]="!m[1]">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path [attr.d]="m[2]"/></svg>
+      @if (i<2) {
+        <span>{{i?w.pending:w.unread}} {{i?'pending':'unread'}}</span>
+      }
+      @if (!m[1]) {
+        <span>Planned</span>
+        }<b>{{m[0]}}</b></a>
+      }
+    </section>
+  } @else {
+    <div class="lead"><div><div class="eyebrow">ADMINISTRATION / PROJECTS</div><h1>{{purpose}}</h1><p>Double-click a project to view its details.</p></div><a routerLink="/projects/new" class="btn primary">＋ New Project</a></div>
+    <section class="panel">
+      <div class="panel-head"><h2>{{visible().length}} projects</h2><div class="actions">
+      <button class="btn outline" (click)="load()">Refresh</button><button class="btn outline" (click)="export()">Excel Export</button><a class="btn outline" routerLink="/notes">Notes</a>
+      <button class="btn outline" [disabled]="!choice" (click)="open(choice)">View</button>
+      <button class="btn primary" title="Update" [disabled]="choice?.status!=='New'" (click)="open(choice,true)">Update</button></div></div>
+      <div class="fields">
+        <label>Filter By<select [(ngModel)]="key" (change)="select()">@for (k of columns; track k) {
+          <option>{{k}}</option>
+        }</select></label>
+        <label>{{key}}<input type="search" [(ngModel)]="q" (input)="select()" (keyup.enter)="open(visible()[0])"></label>
+        <label>Status<select [(ngModel)]="status" (change)="select()">@for (s of ['All','New','Open','Closed']; track s) {
+          <option>{{s}}</option>
+        }</select></label>
+        <label>Division<select [(ngModel)]="division" (change)="select()"><option value="">All</option>@for (d of divisions; track d) {
+        <option>{{d}}</option>
+      }</select></label></div>
+      <div class="table-wrap records"><table><thead><tr>@for (col of columns; track col) {
+        <th>{{col}}</th>
+      }</tr></thead>
+      <tbody>@for (r of visible(); track r) {
+        <tr tabindex="0" (click)="choice=r" (dblclick)="open(r)" (keydown.enter)="open(r)" [class.chosen]="choice===r">@for (v of cells(r); track $index) {
+          <td>{{v}}</td>
+        }</tr>
+      }</tbody></table></div>
+      @if (loading||error||!visible().length) {
+        <div class="empty">{{error||(loading?'Loading projects…':'No matching projects')}}</div>
+      }</section>
+      @if (choice) {
+        <section class="panel"><div class="lead"><div><h2>{{choice.name}}</h2><p>{{choice.customer}} · {{choice.project_type==='Collection'?'New Product Development':choice.project_type}}</p></div><a routerLink="/customer-service" [queryParams]="{project:choice.id}" class="btn outline">Customer Service</a></div>
+        <div class="fields"><label>Entered by<p>{{choice.entered_by||'—'}}</p></label><label>Application<p>{{choice.application}}</p></label><label>Client deadline<p>{{(choice.client_date|date:'dd/MM/yyyy')||'—'}}</p></label><label>Internal deadline<p>{{(choice.internal_date|date:'dd/MM/yyyy')||'—'}}</p></label></div></section>
+      }
+    }

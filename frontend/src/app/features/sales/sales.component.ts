@@ -1,17 +1,24 @@
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {RouterLink} from '@angular/router';
 import {Workspace} from '../../core/workspace';
 
-@Component({standalone:true,imports:[CommonModule,RouterLink],template:`
+@Component({
+    imports: [CommonModule, RouterLink], changeDetection: ChangeDetectionStrategy.Eager,
+ template: `
 <div class="lead"><div><div class="eyebrow">SALES / HOME</div><h1>Welcome, {{w.auth.user()?.displayName}}</h1></div>
 <span class="muted">{{today|date:'EEEE, d MMMM yyyy'}}</span></div>
 <div class="sales-grid">
-<a *ngFor="let m of modules;index as i" [routerLink]="m[1]">
-<div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path [attr.d]="m[3]"/></svg>
-<strong *ngIf="i<2">{{i===0?w.unread:w.pending}} {{i===0?'unread':'pending'}}</strong></div>
-<h2>{{m[0]}} <span>↗</span></h2><p>{{m[2]}}</p>
-</a></div>`})
+  @for (m of modules; track m; let i = $index) {
+    <a [routerLink]="m[1]">
+      <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path [attr.d]="m[3]"/></svg>
+      @if (i<2) {
+        <strong>{{i===0?w.unread:w.pending}} {{i===0?'unread':'pending'}}</strong>
+      }</div>
+      <h2>{{m[0]}} <span>↗</span></h2><p>{{m[2]}}</p>
+    </a>
+  }</div>`
+})
 export class SalesComponent{
  w=inject(Workspace);today=new Date();
  constructor(){this.w.load()}

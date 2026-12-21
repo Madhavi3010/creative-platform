@@ -1,10 +1,13 @@
-import {Component,inject} from '@angular/core';
-import {CommonModule,formatDate} from '@angular/common';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
+import { CommonModule, formatDate } from '@angular/common';
 import {ActivatedRoute,RouterLink,Router} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 import {Workspace} from '../../core/workspace';
 import {excel} from '../../core/export';
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'service.html',styleUrls:['service.css']})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], templateUrl: 'service.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrls: ['service.css']
+})
 export class ServiceComponent{
  w=inject(Workspace);http=this.w.http;
  id=Number(inject(ActivatedRoute).snapshot.queryParams['project']);
@@ -98,7 +101,6 @@ export class ServiceComponent{
  }
  options(key:string){return key==='shipping'?this.shippingOptions:['regulatory','msds'].includes(key)?this.documentOptions:key==='oil'?this.oilOptions:key==='result'?['Pending','Won','Rework','Lost']:this.otherOptions}
  rowEditable(r:any){return this.w.auth.hasRole('Sales')&&this.p.status==='Open'&&r.item.status==='Submitted'&&(!this.isFeedback||r.item.shipping==='Shipped')}
- trackColumn(index:number){return index}
  updateRow(r:any,key:string,value:any){
   if(!this.rowEditable(r)||this.busy)return;
   this.selected=r;this.error=this.message='';

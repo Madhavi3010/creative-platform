@@ -1,12 +1,15 @@
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute,RouterLink} from '@angular/router';
 import {forkJoin} from 'rxjs';
 import {ApiService} from '../../core/api.service';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'allocation.html'})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.Eager,
+ templateUrl: 'allocation.html'
+})
 export class AllocationComponent{
  api=inject(ApiService);http=inject(HttpClient);id=Number(inject(ActivatedRoute).snapshot.paramMap.get('id'));
  url='/api/projects/'+this.id+'/work';
