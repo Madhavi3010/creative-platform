@@ -186,7 +186,7 @@ kbd{font:11px "Segoe UI",sans-serif;white-space:nowrap;border:1px solid #ccd1e0;
 .app-layout .btn:focus-visible,.app-layout a:focus-visible{outline:3px solid #978dfa;outline-offset:2px}
 html.dark .count-total b,html.dark .count-total,html.dark .fold{color:var(--ink)}
 html.dark .app-layout .sidebar{background:#141a29!important}
-html.dark .app-layout .modules a:nth-child(2),html.dark .app-layout .sales-grid a:nth-child(3){color:white!important}
+html.dark .app-layout .content section.modules a:nth-child(2),html.dark .app-layout .sales-grid a:nth-child(3){color:white!important}
 @media(min-width:961px){
 .compact .sidebar{min-width:64px;width:64px}
 .compact .sidebar span,.compact .sidebar small,.compact .sidebar-caption{display:none}
@@ -197,3 +197,45 @@ html.dark .app-layout .modules a:nth-child(2),html.dark .app-layout .sales-grid 
 @media(max-width:1160px){.top-actions .create span,.topbar kbd{display:none}.top-actions .btn.create{padding:8px}}
 @media(max-width:800px){.app-layout .topbar{position:static}.topbar .top-actions{width:100%;justify-content:flex-start;gap:9px}.app-layout .content{padding:18px 14px}.top-actions .avatar{margin-left:auto}}
 @media(max-width:490px){.top-actions .create,.top-actions .avatar{display:none}.app-layout .top-actions{gap:6px}.app-layout .topbar{padding:10px}.top-actions .theme-track{display:none}}
+
+/* Shared workspace sizing, including the compact navigation rail. */
+.app-layout .sidebar > a:not(.brand), .app-layout .signout {
+  font-size: 15px;
+  min-height: 46px;
+}
+.app-layout .sidebar > a:not(.brand) svg, .app-layout .signout svg,
+.app-layout .fold svg, .app-layout .topbar svg {
+  width: 22px;
+  height: 22px;
+}
+.app-layout .sidebar-caption, .app-layout .nav-count,
+.app-layout .eyebrow, .app-layout .user-meta small { font-size: 12px; }
+.app-layout .topbar { flex-wrap: wrap; height: auto; min-height: 68px; }
+.app-layout .top-actions > .text-btn { font-size: 20px; min-height: 36px; }
+.app-layout .top-actions > a:not(.btn), .app-layout .btn,
+.app-layout .btn.primary, .app-layout .searchbar input[type=search],
+.app-layout .pipeline a, .app-layout td, .app-layout .records td { font-size: 15px; }
+.app-layout .btn.small, .app-layout th, .app-layout .panel-head a,
+.app-layout .theme-toggle, .app-layout .user-meta { font-size: 14px; }
+.app-layout .lead h1, .app-layout h1 { font-size: clamp(24px, 2vw, 28px); }
+.app-layout h2 { font-size: 18px; }
+
+.app-layout .content section.modules {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 272px), 1fr));
+  gap: 16px;
+}
+.app-layout .content section.modules a { min-height: 84px; padding: 16px; }
+.app-layout .content section.modules svg { width: 48px; height: 48px; padding: 10px; }
+.app-layout .content section.modules a b { font-size: 16px; line-height: 1.35; }
+.app-layout .content section.modules a span { font-size: 12px; }
+@media (min-width: 961px) {
+  .app-layout:not(.compact) .sidebar { width: 238px; min-width: 238px; }
+}
+@media (max-width: 480px) {
+  .app-layout .content section.modules a { padding: 12px; gap: 8px; flex-wrap: wrap; }
+  .app-layout .content section.modules a b { flex: 1 1 100px; }
+  .app-layout .top-actions { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .app-layout .lead { flex-wrap: wrap; gap: 12px; }
+}
