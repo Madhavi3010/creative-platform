@@ -1,23 +1,41 @@
 <div class="lead"><div><h1>My Messages</h1><p>{{w.unread}} unread</p></div>
 <div class="actions"><button class="btn outline" (click)="load()">Refresh</button><button class="btn outline" (click)="export()">Excel Export</button>
 <button class="btn outline" [disabled]="!selected" (click)="batch(true)">Archive</button><button class="btn primary" [disabled]="!selected" (click)="batch(false)">Mark read {{checked.size||''}}</button></div></div>
-<div class="alert" *ngIf="error">{{error}}</div>
+@if (error) {
+  <div class="alert">{{error}}</div>
+}
 <section class="panel"><div class="fields">
-<label>Date<select [(ngModel)]="date" (change)="filter()"><option>All</option><option>Range</option></select></label>
-<label>Begin<input type="date" [(ngModel)]="begin" [disabled]="date==='All'" (change)="filter()"></label>
-<label>End<input type="date" [(ngModel)]="end" [disabled]="date==='All'" (change)="filter()"></label>
-<label>From<select [(ngModel)]="sender" (change)="filter()"><option value="">All</option><option *ngFor="let s of senders">{{s}}</option></select></label>
-<label>Type<select [(ngModel)]="kind" (change)="filter()"><option value="">All</option><option *ngFor="let k of kinds">{{k}}</option></select></label>
+  <label>Date<select [(ngModel)]="date" (change)="filter()"><option>All</option><option>Range</option></select></label>
+  <label>Begin<input type="date" [(ngModel)]="begin" [disabled]="date==='All'" (change)="filter()"></label>
+  <label>End<input type="date" [(ngModel)]="end" [disabled]="date==='All'" (change)="filter()"></label>
+  <label>From<select [(ngModel)]="sender" (change)="filter()"><option value="">All</option>@for (s of senders; track s) {
+  <option>{{s}}</option>
+}</select></label>
+<label>Type<select [(ngModel)]="kind" (change)="filter()"><option value="">All</option>@for (k of kinds; track k) {
+<option>{{k}}</option>
+}</select></label>
 </div><div class="actions tabs"><label class="check"><input type="checkbox" [(ngModel)]="show" (change)="filter()">Include Read Messages</label>
 <label class="check"><input type="checkbox" [checked]="!!view.length&&checked.size===view.length" (change)="all()">Select All</label></div></section>
 <div class="mail-layout"><section class="panel table-wrap mail-table">
-<table><thead><tr><th>R</th><th>Date</th><th>Time</th><th>From</th><th>Message</th></tr></thead><tbody>
-<tr *ngFor="let m of view" tabindex="0" (keydown.enter)="selected=m" (click)="selected=m" [class.chosen]="selected===m">
-<td><input type="checkbox" [attr.aria-label]="'Select message '+m.id" [checked]="checked.has(m.id)" (change)="toggle(m.id)"></td>
-<td>{{m.created_at|date:'dd/MM/yyyy'}}</td><td>{{m.created_at|date:'HH:mm'}}</td><td>{{m.sender}}</td><td><b *ngIf="!m.read_at">● </b>{{m.subject}}</td>
-</tr></tbody></table><p *ngIf="!view.length" class="empty">No matching messages</p></section>
-<section class="panel long" *ngIf="selected as m"><div class="panel-head"><h2>Message Detail</h2></div>
-<small>{{m.created_at|date:'dd/MM/yyyy HH:mm'}} · {{m.sender}}</small><h3>{{m.subject}}</h3><p>{{m.body}}</p>
-<div *ngIf="m.project_id"><p>Project code · {{m.project_id.toString().padStart(6,'0')}}</p><p>Customer · {{m.customer}}</p>
-<p>Deadline · {{m.deadline||'—'}}</p><p>Request sample type · {{m.sample_type||'—'}}</p><p>Sample notes · {{m.sample_notes||'—'}}</p></div>
-<a *ngIf="w.auth.hasRole('Sales','Admin')" routerLink="/customer-service" [queryParams]="{project:m.project_id}" class="btn outline">Customer Service →</a></section></div>
+  <table><thead><tr><th>R</th><th>Date</th><th>Time</th><th>From</th><th>Message</th></tr></thead><tbody>
+  @for (m of view; track m) {
+    <tr tabindex="0" (keydown.enter)="selected=m" (click)="selected=m" [class.chosen]="selected===m">
+      <td><input type="checkbox" [attr.aria-label]="'Select message '+m.id" [checked]="checked.has(m.id)" (change)="toggle(m.id)"></td>
+      <td>{{m.created_at|date:'dd/MM/yyyy'}}</td><td>{{m.created_at|date:'HH:mm'}}</td><td>{{m.sender}}</td><td>@if (!m.read_at) {
+      <b>● </b>
+    }{{m.subject}}</td>
+  </tr>
+}</tbody></table>@if (!view.length) {
+<p class="empty">No matching messages</p>
+}</section>
+@if (selected; as m) {
+  <section class="panel long"><div class="panel-head"><h2>Message Detail</h2></div>
+  <small>{{m.created_at|date:'dd/MM/yyyy HH:mm'}} · {{m.sender}}</small><h3>{{m.subject}}</h3><p>{{m.body}}</p>
+  @if (m.project_id) {
+    <div><p>Project code · {{m.project_id.toString().padStart(6,'0')}}</p><p>Customer · {{m.customer}}</p>
+    <p>Deadline · {{m.deadline||'—'}}</p><p>Request sample type · {{m.sample_type||'—'}}</p><p>Sample notes · {{m.sample_notes||'—'}}</p></div>
+  }
+  @if (w.auth.hasRole('Sales','Admin')) {
+    <a routerLink="/customer-service" [queryParams]="{project:m.project_id}" class="btn outline">Customer Service →</a>
+  }</section>
+}</div>

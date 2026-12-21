@@ -1,11 +1,14 @@
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute,RouterLink} from '@angular/router';
 import {Workspace} from '../../core/workspace';
 import {excel} from '../../core/export';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'evaluation.html',styleUrls:['evaluation.css']})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], templateUrl: 'evaluation.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrls: ['evaluation.css']
+})
 export class EvaluationComponent {
  ws=inject(Workspace); http=this.ws.http; route=inject(ActivatedRoute);
  home=this.route.snapshot.data['home']; id=Number(this.route.snapshot.paramMap.get('id'));

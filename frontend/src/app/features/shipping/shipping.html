@@ -1,63 +1,118 @@
 <div class="lead"><div><div class="eyebrow">OPERATIONS · {{ws.auth.user()?.displayName}}</div><h1>{{title}}</h1></div>
 <div class="actions"><button class="btn outline" (click)="load()" [disabled]="busy">Refresh</button><button class="btn outline" (click)="export()" [disabled]="!visible.length">Excel export</button></div></div>
-<p role="alert" class="alert" *ngIf="error">{{error}}</p><p class="success" role="status" *ngIf="message">{{message}}</p>
+@if (error) {
+  <p role="alert" class="alert">{{error}}</p>
+  }@if (message) {
+  <p class="success" role="status">{{message}}</p>
+}
 <section class="panel">
-<div class="panel-head"><h2>Requests · {{visible.length}}</h2><button class="btn outline" (click)="reset()">Reset filters</button></div>
-<div class="fields" (change)="mode=''" (input)="mode=''">
-<label>Status<select [(ngModel)]="status"><option value="">All</option><option>Open</option><option>Closed</option></select></label>
-<label>Request date from<input type="date" [(ngModel)]="begin"></label><label>To<input type="date" [(ngModel)]="end"></label>
-<label>Filter by<select [(ngModel)]="field"><option>All fields</option><option *ngFor="let h of headers">{{h}}</option></select></label>
-<label>Search<input type="search" [(ngModel)]="query" placeholder="Find a request"></label></div>
-<div class="table-wrap"><table class="records"><thead><tr><th *ngFor="let h of headers">{{h}}</th></tr></thead>
-<tbody><tr *ngFor="let r of visible" tabindex="0" [class.chosen]="r===selected" (click)="open(r,'details')" (keydown.enter)="open(r,'details')"><td *ngFor="let c of r.cells">{{c}}</td></tr></tbody></table></div>
-<p *ngIf="!visible.length">{{busy?'Loading…':error?'Requests unavailable':sampling?'No matching sample requests.':'No matching shipments. Check the filters or submit a project assigned to this shipper.'}}</p>
+  <div class="panel-head"><h2>Requests · {{visible.length}}</h2><button class="btn outline" (click)="reset()">Reset filters</button></div>
+  <div class="fields" (change)="mode=''" (input)="mode=''">
+    <label>Status<select [(ngModel)]="status"><option value="">All</option><option>Open</option><option>Closed</option></select></label>
+    <label>Request date from<input type="date" [(ngModel)]="begin"></label><label>To<input type="date" [(ngModel)]="end"></label>
+    <label>Filter by<select [(ngModel)]="field"><option>All fields</option>@for (h of headers; track h) {
+    <option>{{h}}</option>
+  }</select></label>
+  <label>Search<input type="search" [(ngModel)]="query" placeholder="Find a request"></label></div>
+  <div class="table-wrap"><table class="records"><thead><tr>@for (h of headers; track h) {
+    <th>{{h}}</th>
+  }</tr></thead>
+  <tbody>@for (r of visible; track r) {
+    <tr tabindex="0" [class.chosen]="r===selected" (click)="open(r,'details')" (keydown.enter)="open(r,'details')">@for (c of r.cells; track $index) {
+      <td>{{c}}</td>
+    }</tr>
+  }</tbody></table></div>
+  @if (!visible.length) {
+    <p>{{busy?'Loading…':error?'Requests unavailable':sampling?'No matching sample requests.':'No matching shipments. Check the filters or submit a project assigned to this shipper.'}}</p>
+  }
 </section>
-<ng-container *ngIf="current as r">
-<section class="panel">
-<div class="panel-head"><div><small>{{r.project}} · {{r.customer}} · {{r.customerCode}}</small><h2>{{r.name}} · {{r.code}}</h2></div>
-<div class="actions">
-<button class="btn outline" (click)="open(r,'details')">Details</button>
-<button *ngIf="!sampling&&!r.sample&&r.status==='Open'" class="btn primary" (click)="open(r,'request')" title="Request Sample"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6v4H9zM10 7v3l-4 4v7h12v-7l-4-4V7M6 16h12"/></svg>Request Sample</button>
-<button *ngIf="sampling&&r.status==='Open'" class="btn primary" (click)="open(r,'make')">Complete sample</button>
-<ng-container *ngIf="!sampling&&r.sample?.status==='Closed'">
-<button class="btn outline" (click)="open(r,'documents')">Shipping documents</button>
-<button *ngIf="r.status==='Open'" class="btn primary" (click)="open(r,'dispatch')">Dispatch</button></ng-container></div></div>
-<p>{{r.product}} · {{r.shipping}} <span *ngIf="r.sample"> · Sample {{r.sample.status}} · {{r.sample.quantity}} {{r.sample.unit}} requested</span></p>
-<p *ngIf="r.sales&&!r.sales.received_at">Sales request · {{r.sales.quantity}} {{r.sales.unit}} · {{r.sales.notes}}</p>
-<div *ngIf="mode==='details'">
-<h3>Application requests</h3><p>{{r.application||'—'}} · {{r.dosage??'—'}}% recommended dosage</p>
-<h3>Sample requests</h3>
-<div *ngIf="r.sample as s;else empty"><p>#{{s.id}} · {{s.quantity}} {{s.unit}} · {{s.status}} · Made {{s.made??'—'}} {{s.unit}}</p>
-<p>{{s.notes}}</p><small>Print ingredient code {{s.print_code?'Yes':'No'}} · Ingredient name {{s.print_name?'Yes':'No'}} · Project details {{s.print_project?'Yes':'No'}} · {{s.sort_by}} · {{s.direction}}</small></div>
-<ng-template #empty>No sample requested yet.</ng-template>
-<p *ngIf="r.shipment as h">Docket #{{h.docket}} · {{h.courier}} · {{h.dispatch_date}}</p></div>
-<div *ngIf="mode==='request'">
-<h2>Sample Entry</h2>
-<div class="fields"><div>Product<br><b>{{r.code}} · {{r.product}}</b></div><div>Customer<br><b>{{r.customerCode}} · {{r.customer}}</b></div><div>Project code<br><b>{{r.pid}}</b></div>
-<label>Sample quantity<input type="number" min="0" [(ngModel)]="draft.quantity"></label>
-<label>Unit<select [(ngModel)]="draft.unit"><option *ngFor="let u of ['g','ml','kg','L']">{{u}}</option></select></label></div>
-<label>Sample notes<textarea rows="3" [(ngModel)]="draft.notes"></textarea></label>
-<h3>Print preferences</h3><div class="fields">
-<label><input type="checkbox" [(ngModel)]="draft.printCode"> Ingredient code</label>
-<label><input type="checkbox" [(ngModel)]="draft.printName"> Ingredient name</label>
-<label><input type="checkbox" [(ngModel)]="draft.printProject"> Project details</label>
-<label>Sort option<select [(ngModel)]="draft.sortBy"><option>Ingredient Code</option><option>Ingredient Name</option></select></label>
-<label>Order<select [(ngModel)]="draft.direction"><option>Ascending</option><option>Descending</option></select></label></div></div>
-<div *ngIf="mode==='make'||mode==='dispatch'" class="fields">
-<label *ngIf="mode==='make'">Sample quantity made ({{r.sample.unit}})<input type="number" min="0" [(ngModel)]="draft.made"></label>
-<ng-container *ngIf="mode==='dispatch'"><label>Docket #<input [(ngModel)]="draft.docket"></label><label>Docket date<input type="date" [(ngModel)]="draft.date"></label><label>Courier name<input [(ngModel)]="draft.courier"></label></ng-container>
-<label>Request status<select [(ngModel)]="draft.status"><option>Open</option><option>Closed</option></select></label></div>
-<div class="actions" *ngIf="['request','dispatch','make'].includes(mode)">
-<small *ngIf="mode!=='request'">Set status to Closed to finish.</small>
-<button class="btn outline" [disabled]="busy" (click)="mode=''">Cancel</button><button class="btn primary" [disabled]="busy||!valid" (click)="save()">Save</button></div>
-<div *ngIf="mode==='documents'">
-<div class="actions"><label>Document<select [(ngModel)]="letter"><option>Shipping Letter</option><option>Internal</option><option>With Price</option><option>Without Price</option></select></label><button class="btn primary" (click)="print()">Print</button></div>
-<article [attr.id]="printing?'paper':null"><small>Shipping request #{{r.id}} · {{r.shipment?.dispatch_date||r.day}}</small>
-<h2>{{letter==='Shipping Letter'?letter:'Sample Letter · '+letter}}</h2>
-<p>{{r.customer}} · {{r.customerCode}}<br>{{r.address}}</p>
-<p>Project #{{r.pid}} · {{r.project}}</p><p>Sample #{{r.id}} · {{r.name}} · {{r.sample.made}} {{r.sample.unit}}</p>
-<p>Application · {{r.application||'—'}} · Dosage {{r.dosage??'—'}}%</p>
-<p *ngIf="letter==='Internal'">Final code {{r.code}} · {{r.product}} · {{r.sample.notes}}</p>
-<p *ngIf="letter==='With Price'">Quote price · {{r.quote|number:'1.2-2'}} {{r.currency}}</p>
-<p *ngIf="letter==='Shipping Letter'">Courier · {{r.shipment?.courier||'—'}} · Docket #{{r.shipment?.docket||'—'}}</p></article></div>
-</section></ng-container>
+@if (current; as r) {
+  <section class="panel">
+    <div class="panel-head"><div><small>{{r.project}} · {{r.customer}} · {{r.customerCode}}</small><h2>{{r.name}} · {{r.code}}</h2></div>
+    <div class="actions">
+      <button class="btn outline" (click)="open(r,'details')">Details</button>
+      @if (!sampling&&!r.sample&&r.status==='Open') {
+        <button class="btn primary" (click)="open(r,'request')" title="Request Sample"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6v4H9zM10 7v3l-4 4v7h12v-7l-4-4V7M6 16h12"/></svg>Request Sample</button>
+      }
+      @if (sampling&&r.status==='Open') {
+        <button class="btn primary" (click)="open(r,'make')">Complete sample</button>
+      }
+      @if (!sampling&&r.sample?.status==='Closed') {
+        <button class="btn outline" (click)="open(r,'documents')">Shipping documents</button>
+        @if (r.status==='Open') {
+          <button class="btn primary" (click)="open(r,'dispatch')">Dispatch</button>
+        }
+      }</div></div>
+      <p>{{r.product}} · {{r.shipping}} @if (r.sample) {
+        <span> · Sample {{r.sample.status}} · {{r.sample.quantity}} {{r.sample.unit}} requested</span>
+      }</p>
+      @if (r.sales&&!r.sales.received_at) {
+        <p>Sales request · {{r.sales.quantity}} {{r.sales.unit}} · {{r.sales.notes}}</p>
+      }
+      @if (mode==='details') {
+        <div>
+          <h3>Application requests</h3><p>{{r.application||'—'}} · {{r.dosage??'—'}}% recommended dosage</p>
+          <h3>Sample requests</h3>
+          @if (r.sample; as s) {
+            <div><p>#{{s.id}} · {{s.quantity}} {{s.unit}} · {{s.status}} · Made {{s.made??'—'}} {{s.unit}}</p>
+            <p>{{s.notes}}</p><small>Print ingredient code {{s.print_code?'Yes':'No'}} · Ingredient name {{s.print_name?'Yes':'No'}} · Project details {{s.print_project?'Yes':'No'}} · {{s.sort_by}} · {{s.direction}}</small></div>
+          } @else {
+            No sample requested yet.
+          }
+          @if (r.shipment; as h) {
+            <p>Docket #{{h.docket}} · {{h.courier}} · {{h.dispatch_date}}</p>
+          }</div>
+        }
+        @if (mode==='request') {
+          <div>
+            <h2>Sample Entry</h2>
+            <div class="fields"><div>Product<br><b>{{r.code}} · {{r.product}}</b></div><div>Customer<br><b>{{r.customerCode}} · {{r.customer}}</b></div><div>Project code<br><b>{{r.pid}}</b></div>
+            <label>Sample quantity<input type="number" min="0" [(ngModel)]="draft.quantity"></label>
+            <label>Unit<select [(ngModel)]="draft.unit">@for (u of ['g','ml','kg','L']; track u) {
+              <option>{{u}}</option>
+            }</select></label></div>
+            <label>Sample notes<textarea rows="3" [(ngModel)]="draft.notes"></textarea></label>
+            <h3>Print preferences</h3><div class="fields">
+            <label><input type="checkbox" [(ngModel)]="draft.printCode"> Ingredient code</label>
+            <label><input type="checkbox" [(ngModel)]="draft.printName"> Ingredient name</label>
+            <label><input type="checkbox" [(ngModel)]="draft.printProject"> Project details</label>
+            <label>Sort option<select [(ngModel)]="draft.sortBy"><option>Ingredient Code</option><option>Ingredient Name</option></select></label>
+            <label>Order<select [(ngModel)]="draft.direction"><option>Ascending</option><option>Descending</option></select></label></div></div>
+          }
+          @if (mode==='make'||mode==='dispatch') {
+            <div class="fields">
+              @if (mode==='make') {
+                <label>Sample quantity made ({{r.sample.unit}})<input type="number" min="0" [(ngModel)]="draft.made"></label>
+              }
+              @if (mode==='dispatch') {
+                <label>Docket #<input [(ngModel)]="draft.docket"></label><label>Docket date<input type="date" [(ngModel)]="draft.date"></label><label>Courier name<input [(ngModel)]="draft.courier"></label>
+              }
+              <label>Request status<select [(ngModel)]="draft.status"><option>Open</option><option>Closed</option></select></label></div>
+            }
+            @if (['request','dispatch','make'].includes(mode)) {
+              <div class="actions">
+                @if (mode!=='request') {
+                  <small>Set status to Closed to finish.</small>
+                }
+                <button class="btn outline" [disabled]="busy" (click)="mode=''">Cancel</button><button class="btn primary" [disabled]="busy||!valid" (click)="save()">Save</button></div>
+              }
+              @if (mode==='documents') {
+                <div>
+                  <div class="actions"><label>Document<select [(ngModel)]="letter"><option>Shipping Letter</option><option>Internal</option><option>With Price</option><option>Without Price</option></select></label><button class="btn primary" (click)="print()">Print</button></div>
+                  <article [attr.id]="printing?'paper':null"><small>Shipping request #{{r.id}} · {{r.shipment?.dispatch_date||r.day}}</small>
+                  <h2>{{letter==='Shipping Letter'?letter:'Sample Letter · '+letter}}</h2>
+                  <p>{{r.customer}} · {{r.customerCode}}<br>{{r.address}}</p>
+                  <p>Project #{{r.pid}} · {{r.project}}</p><p>Sample #{{r.id}} · {{r.name}} · {{r.sample.made}} {{r.sample.unit}}</p>
+                  <p>Application · {{r.application||'—'}} · Dosage {{r.dosage??'—'}}%</p>
+                  @if (letter==='Internal') {
+                    <p>Final code {{r.code}} · {{r.product}} · {{r.sample.notes}}</p>
+                  }
+                  @if (letter==='With Price') {
+                    <p>Quote price · {{r.quote|number:'1.2-2'}} {{r.currency}}</p>
+                  }
+                  @if (letter==='Shipping Letter') {
+                    <p>Courier · {{r.shipment?.courier||'—'}} · Docket #{{r.shipment?.docket||'—'}}</p>
+                  }</article></div>
+                }
+              </section>
+            }

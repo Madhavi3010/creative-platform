@@ -1,10 +1,13 @@
-import {Component,inject} from '@angular/core';
-import {CommonModule,formatDate} from '@angular/common';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
+import { CommonModule, formatDate } from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {RouterLink} from '@angular/router';
 import {Workspace} from '../../core/workspace';
 import {excel} from '../../core/export';
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'messages.html'})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.Eager,
+ templateUrl: 'messages.html'
+})
 export class MessagesComponent{
  w=inject(Workspace);http=this.w.http;rows:any[]=[];view:any[]=[];selected:any;
  senders:string[]=[];kinds:string[]=[];date='All';begin='';end='';sender='';kind='';show=false;error='';checked=new Set<number>();

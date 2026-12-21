@@ -1,13 +1,16 @@
 import {Workspace} from '../../core/workspace';
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
-import {HttpClient} from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import {ActivatedRoute,RouterLink} from '@angular/router';
 import {AuthService} from '../../core/auth.service';
 import {ApiService} from '../../core/api.service';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'./detail.html'})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], changeDetection: ChangeDetectionStrategy.Eager,
+ templateUrl: './detail.html'
+})
 export class ProjectDetailComponent {
  auth=inject(AuthService);
  api=inject(ApiService);

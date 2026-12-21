@@ -1,10 +1,10 @@
 # Creative Platform
 
-Internal sample workflow for six roles. Angular 17, .NET 8, Dapper and PostgreSQL. Development build. Keep real data and secrets outside this repository.
+Internal sample workflow for six roles. Angular 22, .NET 10 LTS, Dapper and PostgreSQL. Development build. Keep real data and secrets outside this repository.
 
 ## Fresh development setup
 
-Install PostgreSQL 18, Node 20 and .NET SDK 8. From the repository root run these commands in order on a fresh server. Skip setup.sql if the roles and databases already exist.
+Install PostgreSQL 18, Node 24 LTS (24.15 or later in the 24.x series), npm 11 and .NET SDK 10. From the repository root run these commands in order on a fresh server. Skip setup.sql if the roles and databases already exist.
 
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
@@ -13,9 +13,9 @@ psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f
 dotnet build backend/Creative.Api
 ```
 
-Create each of the six accounts separately. Pipe a unique password of at least 12 characters from a local secret manager into `dotnet backend/Creative.Api/bin/Debug/net8.0/Creative.Api.dll hash`. Copy the resulting hash into the last prompt of `psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/setup/user.sql`. Never commit passwords or hashes.
+Create each of the six accounts separately. Pipe a unique password of at least 12 characters from a local secret manager into `dotnet backend/Creative.Api/bin/Debug/net10.0/Creative.Api.dll hash`. Copy the resulting hash into the last prompt of `psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/setup/user.sql`. Never commit passwords or hashes.
 
-Set local environment variables ConnectionStrings__Creative (Host=localhost;Database=creative_dev;Username=creative_app;Password=your-private-value) and Jwt__Key (at least 32 random bytes encoded in base64). Run `dotnet run --project backend/Creative.Api`. In another terminal run `cd frontend`, `npm install`, then `npm start`. Open http://localhost:4200. The API listens on localhost port 5080.
+Set local environment variables ConnectionStrings__Creative (Host=localhost;Database=creative_dev;Username=creative_app;Password=your-private-value) and Jwt__Key (at least 32 random bytes encoded in base64). Run `dotnet run --project backend/Creative.Api`. In another terminal run `cd frontend`, `npm ci`, then `npm start`. Open http://localhost:4200. The API listens on localhost port 5080.
 
 ## Walkthrough
 
@@ -33,7 +33,7 @@ Run the rollback test only against a seeded development database. It covers both
 
 ## Workspace update
 
-Existing installations with 001 and 002 already applied should back up first and apply 003.sql and 004.sql as creative_owner. Rebuild the API and run npm install in frontend. Bootstrap the first Admin via db/setup/user.sql. Administrators can then use Maintenance → User to create accounts. There is no public registration.
+Existing installations with 001 and 002 already applied should back up first and apply 003.sql and 004.sql as creative_owner. Rebuild the API and run npm ci in frontend. Bootstrap the first Admin via db/setup/user.sql. Administrators can then use Maintenance → User to create accounts. There is no public registration.
 
 User Security and Function Security share a per-user customer permission editor. Admin has full access. Grant Customer plus the relevant Edit, Delete and Export actions. Excel export controls the UI action; users with customer read access already receive the data. Sales can still select active customer details on requests. Customer locations and contacts are saved in the customer profile. Legacy contacts are copied once during migration. Customer deletions retain linked records as inactive.
 
@@ -65,7 +65,7 @@ For existing databases through 008 apply 009.sql as creative_owner before upgrad
 Apply migration 010 after 009 before upgrading the API. Open Evaluation, select an approved New project, start it and choose Collection. Save decisions, then submit each finalized item under its client-facing name. Submit Project releases all items together. Rework blocks release until resolved. The project stays Open. Sales records the actual selling price separately. Optional formulas.catalogue JSON keys are code, type, creator, olfactory, application, price (number), currency and allergens. Missing prices require manual entry. Matching uses the existing perfumer review flow.
 
 ### Local demo from Git
-From frontend run npm install and npm run demo. Open http://localhost:4300 and use evaluator, rakesh or admin with password demo. This separate Angular configuration uses sample data only. The rose-oil example is a demo copy. Projects and assignments persist in local storage for this browser and origin. Use synthetic data only. Refresh requires signing in again. The demo cannot import unsaved projects from earlier offline files. Use npm start for the normal API-backed application.
+From frontend run npm ci and npm run demo. Open http://localhost:4300 and use evaluator, rakesh or admin with password demo. This separate Angular configuration uses sample data only. The rose-oil example is a demo copy. Projects and assignments persist in local storage for this browser and origin. Use synthetic data only. Refresh requires signing in again. The demo cannot import unsaved projects from earlier offline files. Use npm start for the normal API-backed application.
 
 ### Shipping and sampling
 Apply 011.sql after 010. The demo includes shipper and sampler (password demo). Use Coastal Linen or submit a project assigned to Dev. Request a sample, then sign in as sampler to enter the actual quantity, select Closed and save. As shipper review Details, print the appropriate letter and dispatch using a docket number, courier, date and Closed status. Sales sees Shipped. Demo data is browser-local. Shipping letters use the customer master address and require review before business use.

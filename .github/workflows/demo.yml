@@ -17,8 +17,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install --no-audit --no-fund
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
         working-directory: frontend
       - run: npm run build -- --configuration demo --base-href /creative-platform/ --output-hashing all
         working-directory: frontend

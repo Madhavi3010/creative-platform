@@ -1,11 +1,14 @@
-import {Component,inject} from '@angular/core';
-import {CommonModule,formatDate} from '@angular/common';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
+import { CommonModule, formatDate } from '@angular/common';
 import {ActivatedRoute,Router,RouterLink} from '@angular/router';
 import {FormsModule} from '@angular/forms';
 import {Workspace} from '../../core/workspace';
 import {excel} from '../../core/export';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule,RouterLink],templateUrl:'admin.html',styleUrls:['admin.css']})
+@Component({
+    imports: [CommonModule, FormsModule, RouterLink], templateUrl: 'admin.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrls: ['admin.css']
+})
 export class AdminComponent{
  w=inject(Workspace);router=inject(Router);route=inject(ActivatedRoute);
  home=this.route.snapshot.data['home'];

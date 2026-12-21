@@ -1,7 +1,8 @@
+import { provideZoneChangeDetection } from "@angular/core";
 import {PlatformLocation} from '@angular/common';
 import {MockPlatformLocation} from '@angular/common/testing';
 import { bootstrapApplication } from '@angular/platform-browser';
-import { provideHttpClient, withNoXsrfProtection, withInterceptors } from '@angular/common/http';
+import { provideHttpClient, withNoXsrfProtection, withInterceptors, withXhr } from '@angular/common/http';
 import { provideRouter,withHashLocation } from '@angular/router';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
@@ -161,4 +162,4 @@ const demo:HttpInterceptorFn=req=>{
  w.events.unshift({event_type:op||part,actor_user_id:+session.user.id,created_at:new Date()});return ok(w);
 };
 
-bootstrapApplication(AppComponent, { providers: [{provide:PlatformLocation,useClass:MockPlatformLocation},provideHttpClient(withNoXsrfProtection(),withInterceptors([demo])), provideRouter(routes,withHashLocation())] }).catch(console.error);
+bootstrapApplication(AppComponent, { providers: [provideZoneChangeDetection(),{provide:PlatformLocation,useClass:MockPlatformLocation},provideHttpClient(withXhr(), withNoXsrfProtection(),withInterceptors([demo])), provideRouter(routes,withHashLocation())] }).catch(console.error);

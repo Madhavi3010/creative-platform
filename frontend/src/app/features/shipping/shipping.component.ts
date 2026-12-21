@@ -1,11 +1,14 @@
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute} from '@angular/router';
 import {Workspace} from '../../core/workspace';
 import {excel} from '../../core/export';
 
-@Component({standalone:true,imports:[CommonModule,FormsModule],templateUrl:'shipping.html',styleUrls:['shipping.css']})
+@Component({
+    imports: [CommonModule, FormsModule], templateUrl: 'shipping.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrls: ['shipping.css']
+})
 export class ShippingComponent {
  ws=inject(Workspace);route=inject(ActivatedRoute);
  sampling=this.route.snapshot.data['sampling']||(!this.route.snapshot.url.length&&this.ws.auth.hasRole('Sampler')&&!this.ws.auth.hasRole('Shipper'));

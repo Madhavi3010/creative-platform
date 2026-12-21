@@ -1,5 +1,5 @@
-import {Component, Injectable, inject, signal} from '@angular/core';
-import {DOCUMENT} from '@angular/common';
+import {Component, Injectable, inject, signal, DOCUMENT, ChangeDetectionStrategy} from '@angular/core';
+
 
 @Injectable({providedIn:'root'})
 class Theme {
@@ -18,7 +18,8 @@ class Theme {
   private apply(){this.root.classList.toggle('dark',this.dark())}
 }
 
-@Component({selector:'app-theme',standalone:true,template:`
+@Component({selector:'app-theme',standalone:true,changeDetection: ChangeDetectionStrategy.Eager,
+template:`
 <button class="theme-toggle" type="button" role="switch" aria-label="Dark mode"
  [attr.aria-checked]="theme.dark()" [title]="theme.dark()?'Switch to light mode':'Switch to dark mode'" (click)="theme.toggle()">
  <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">

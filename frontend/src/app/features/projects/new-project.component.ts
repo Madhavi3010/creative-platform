@@ -1,10 +1,13 @@
-import {Component,inject} from '@angular/core';
+import {Component, inject, ChangeDetectionStrategy} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {FormsModule} from '@angular/forms';
 import {Router,RouterLink} from '@angular/router';
 import {ApiService} from '../../core/api.service';
 import {Workspace} from '../../core/workspace';
-@Component({standalone:true,imports:[FormsModule,RouterLink,CommonModule],templateUrl:'new.html'})
+@Component({
+    imports: [FormsModule, RouterLink, CommonModule], changeDetection: ChangeDetectionStrategy.Eager,
+ templateUrl: 'new.html'
+})
 export class NewProjectComponent{
  api=inject(ApiService);router=inject(Router);w=inject(Workspace);
  model:any={name:'',dosage:0,volume:null,description:''};
