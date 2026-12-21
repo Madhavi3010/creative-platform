@@ -1,0 +1,84 @@
+name: Checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          # Ephemeral service on the job network only. No host ports.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create roles, migrate, seed and run SQL tests
+        shell: bash
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -U postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE creative_owner LOGIN;
+          CREATE ROLE creative_app LOGIN;
+          CREATE DATABASE creative_dev OWNER creative_owner;
+          SQL
+          for file in db/migrations/*.sql db/seed/demo.sql db/tests/*.sql; do
+            echo "Running $file"
+            docker exec -i "$PG_CONTAINER" psql -X -U creative_owner -d creative_dev -v ON_ERROR_STOP=1 < "$file"
+          done
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build backend/Creative.Api.Tests --configuration Release
+      - run: dotnet test backend/Creative.Api.Tests --configuration Release --no-build
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build -- --configuration production
+      - run: npm test
+      - run: npm run build -- --configuration demo --base-href /creative-platform/ --output-hashing all
+
+  pages:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [database, api, frontend]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/demo.yml

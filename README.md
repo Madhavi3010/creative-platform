@@ -1,5 +1,7 @@
 # Creative Platform
 
+[![Checks](https://github.com/Madhavi3010/creative-platform/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/Madhavi3010/creative-platform/actions/workflows/checks.yml)
+
 Internal sample workflow for six roles. Angular 22, .NET 10 LTS, Dapper and PostgreSQL. Development build. Keep real data and secrets outside this repository.
 
 ## Fresh development setup
@@ -9,7 +11,7 @@ Install PostgreSQL 18, Node 24 LTS (24.15 or later in the 24.x series), npm 11 a
 ```sh
 psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f db/setup/setup.sql
 psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/migrations/001.sql -f db/migrations/002.sql -f db/migrations/003.sql -f db/migrations/004.sql -f db/migrations/005.sql -f db/migrations/006.sql -f db/migrations/007.sql -f db/migrations/008.sql -f db/migrations/009.sql -f db/migrations/010.sql -f db/migrations/011.sql -f db/migrations/012.sql
-psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/workflow_test.sql
+psql -v ON_ERROR_STOP=1 -U creative_owner -d creative_dev -f db/seed/demo.sql -f db/tests/evaluator.sql -f db/tests/workflow_test.sql
 dotnet build backend/Creative.Api
 ```
 
@@ -69,3 +71,9 @@ From frontend run npm ci and npm run demo. Open http://localhost:4300 and use ev
 
 ### Shipping and sampling
 Apply 011.sql after 010. The demo includes shipper and sampler (password demo). Use Coastal Linen or submit a project assigned to Dev. Request a sample, then sign in as sampler to enter the actual quantity, select Closed and save. As shipper review Details, print the appropriate letter and dispatch using a docket number, courier, date and Closed status. Sales sees Shipped. Demo data is browser-local. Shipping letters use the customer master address and require review before business use.
+
+## Automated checks
+
+Pull requests and pushes to main run the PostgreSQL 18 SQL suite, the .NET Release build and xUnit tests, and the Angular production build, Vitest tests and demo build. The demo workflow runs only after all three checks succeed on main. To redeploy manually, run Checks on main.
+
+Run `dotnet test backend/Creative.Api.Tests -c Release` at the repository root. In frontend run `npm ci`, `npm run build -- --configuration production`, `npm test` and `npm run build -- --configuration demo`. Use the fresh development setup above for database tests.
